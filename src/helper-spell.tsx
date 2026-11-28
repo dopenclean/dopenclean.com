@@ -1,0 +1,242 @@
+import { useId, useRef, useState, type ReactEventHandler, type RefObject } from 'react'
+import { useGSAP } from '@gsap/react'
+import gsap from 'gsap'
+import styles from './index-header.module.css'
+
+const sections = ['What I Do', 'Projects', 'Experiments', 'Philosophy']
+const trailPuffs = 7
+const puffsPerLink = 5
+const burstPuffs = sections.length * puffsPerLink
+// Opening sprite proportions, measured from the grip on the 512-unit casting canvas.
+const wandLength = 218
+const restingGrip = { x: 216, y: 301, angle: -16 }
+const windupGrip = { ...restingGrip, angle: -24 }
+const readyPose = {
+  x: 150, y: 347, angle: 236,
+  outline: 'M173 264C181 280 166 302 147 321C133 322 123 334 124 346C125 361 136 372 151 372Q167 372 175 353Q194 341 205 326',
+}
+const releasePose = {
+  time: 0.62, x: 365, y: 236, angle: 78,
+  outline: 'M195 282C228 267 258 265 291 251L332 232C339 222 350 213 363 213C378 212 389 223 389 236C389 251 378 261 364 262Q348 263 339 255C300 282 251 318 211 329',
+}
+const throwFrames = [
+  {
+    time: 0.56, x: 283, y: 263, angle: 27,
+    outline: 'M195 281Q232 277 254 254C259 244 271 234 283 236C298 236 308 248 307 264C306 279 293 290 278 286Q265 283 262 278C252 294 232 320 211 329',
+  },
+  releasePose,
+  {
+    time: 0.78, x: 343, y: 261, angle: 103,
+    outline: 'M195 281C230 269 264 269 308 254C316 244 328 237 342 237C358 236 368 248 367 261C367 275 356 285 342 286Q329 287 319 279C281 295 251 318 211 329',
+  },
+  {
+    time: 0.91, x: 314, y: 290, angle: 124,
+    outline: 'M195 282Q236 283 284 282C291 269 303 263 315 265C329 266 339 277 339 291C338 305 327 316 313 316Q297 316 287 307Q248 321 211 329',
+  },
+  { time: 0.98, x: 260, y: 312, angle: 166,
+    outline: 'M195 282Q227 286 243 292Q259 280 272 290C291 304 282 331 263 338Q245 342 235 328L211 329' },
+  { time: 1.05, x: 192, y: 331, angle: 207,
+    outline: 'M195 282Q191 295 185 308C171 311 165 323 169 338Q178 360 199 353Q212 349 216 337L221 324' },
+  { time: 1.13, ...readyPose },
+]
+
+function gripTransform({ x, y }: typeof restingGrip) {
+  return `translate(${x} ${y})`
+}
+
+function wandTip(grip: typeof restingGrip, bodyTilt: number, size: number) {
+  const angle = grip.angle * Math.PI / 180
+  const tilt = bodyTilt * Math.PI / 180
+  const x = grip.x - 256 + wandLength * Math.sin(angle)
+  const y = grip.y - 256 - wandLength * Math.cos(angle)
+  return {
+    x: (x * Math.cos(tilt) - y * Math.sin(tilt)) * size / 512,
+    y: (x * Math.sin(tilt) + y * Math.cos(tilt)) * size / 512,
+  }
+}
+
+export function GhostWithWand({ grip, wand, arm, atReady = false, onLoad, onError }: {
+  grip?: RefObject<SVGGElement | null>
+  wand?: RefObject<SVGGElement | null>
+  arm?: RefObject<SVGPathElement | null>
+  atReady?: boolean
+  onLoad?: ReactEventHandler<HTMLImageElement>
+  onError?: ReactEventHandler<HTMLImageElement>
+}) {
+  const body = `${import.meta.env.BASE_URL}helper-cast.webp`
+  const pose = atReady ? readyPose : restingGrip
+  return <>
+    <img src={body} alt="" onLoad={onLoad} onError={onError} />
+    <svg viewBox="0 0 512 512">
+      <g data-throw-arm="">
+        <path d="M177 264C166 284 167 313 193 340H280V264Z" fill="#fdfdfd" />
+        <path d="M177 264C166 284 167 313 193 340" fill="none" stroke="#090909" strokeWidth="9" />
+      </g>
+      <g ref={grip} transform={gripTransform(pose)}>
+        <g ref={wand} transform={`rotate(${pose.angle})`}>
+          <path fill="#090909" d={`M-2 -${wandLength}H2L8 -44H11V27Q11 39 0 40Q-11 39 -11 27V-44H-8Z`} />
+          <path d="M-13 -43H13V-36H-13ZM-13 14H13V21H-13Z" fill="white" stroke="#090909" strokeWidth="3" strokeLinejoin="round" />
+        </g>
+      </g>
+      <path ref={arm} data-throw-arm="" d={atReady ? readyPose.outline : releasePose.outline} fill="#fdfdfd" stroke="#090909" strokeWidth="9" strokeLinecap="round" />
+      <path data-sleeve-fold="" d="M168 291Q178 270 192 259Q195 257 197 260Q198 262 195 265Q182 279 173 296Z" fill="#090909" />
+    </svg>
+    <img data-mitten="" src={body} alt="" />
+  </>
+}
+
+export function HelperSpell({ active, settled, heldPose, onWandHeld }: {
+  active: boolean
+  settled: boolean
+  heldPose: RefObject<HTMLDivElement | null>
+  onWandHeld: (held: boolean) => void
+}) {
+  const root = useRef<HTMLDivElement>(null)
+  const grip = useRef<SVGGElement>(null)
+  const wand = useRef<SVGGElement>(null)
+  const arm = useRef<SVGPathElement>(null)
+  const orbColor = useId()
+  const [asset, setAsset] = useState<'loading' | 'ready' | 'failed'>('loading')
+  const [ready, setReady] = useState(false)
+
+  useGSAP(() => {
+    setReady(false)
+    if (!active || !root.current || !heldPose.current || asset === 'loading') return
+    const panel = root.current
+    const links = Array.from(panel.querySelectorAll('a'))
+    const caster = panel.querySelector('[data-caster]')!
+    const orb = panel.querySelector('[data-orb]')!
+    const wind = panel.querySelector('[data-wind]')!
+    const shock = panel.querySelector('[data-shock]')!
+    const smoke = panel.querySelectorAll('[data-puff]')
+    const fragments = panel.querySelectorAll('[data-fleck]')
+    if (settled || asset === 'failed' || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      onWandHeld(asset === 'ready')
+      gsap.set(links, { autoAlpha: 1 })
+      setReady(true)
+      return
+    }
+    const pose = heldPose.current.getBoundingClientRect()
+    const box = panel.getBoundingClientRect()
+    const rows = links.map(link => link.getBoundingClientRect())
+    const size = pose.width
+    const x = pose.left + size / 2 - box.left - box.width / 2
+    const y = pose.top + size / 2 - box.top - box.height / 2
+    const launchAt = 0.65
+    const windupTip = wandTip(windupGrip, -9, size)
+    const releaseTip = wandTip(releasePose, 5, size)
+    const tipX = x + 4 + releaseTip.x
+    const tipY = y + releaseTip.y
+    const tl = gsap.timeline({ onComplete: () => setReady(true) })
+    tl.set(caster, { width: size, height: size, xPercent: -50, yPercent: -50, x, y, autoAlpha: 1 })
+      .set(panel, { attr: { 'data-casting': 'true' } }, 0)
+      .call(() => onWandHeld(true), [], 0)
+      .fromTo(caster, { rotation: 0 }, { rotation: -9, y: y + 4, duration: 0.28 }, 0)
+      .to(wand.current, { attr: { transform: `rotate(${windupGrip.angle})` }, duration: 0.22, ease: 'steps(5)' }, 0.02)
+      .fromTo(orb, { x: x + windupTip.x, y: y + 4 + windupTip.y, scale: 0, autoAlpha: 1 },
+        { scale: 0.9, duration: 0.28, ease: 'back.out(1.4)', immediateRender: false }, 0.27)
+      .to(orb, { rotation: 825, duration: 0.85, ease: 'power1.in' }, 0.27)
+      .to(caster, { rotation: 5, x: x + 4, y, duration: 0.09 }, 0.56)
+      .to(caster, { x: x - 5, rotation: -4, duration: 0.11, ease: 'power2.out' }, launchAt)
+      .to(caster, { x, rotation: 0, duration: 0.24 }, 0.76)
+      .to(orb, { x: tipX, y: tipY, duration: 0.09, ease: 'power3.in' }, 0.56)
+      .to(orb, { x: 0, scale: 1, duration: 0.31, ease: 'power2.out' }, launchAt)
+      .to(orb, { y: tipY - 16, duration: 0.1, ease: 'sine.out' }, launchAt)
+      .to(orb, { y: 0, duration: 0.21, ease: 'sine.inOut' }, 0.75)
+      .fromTo(wind, { x: tipX, y: tipY, scaleX: 0.25, autoAlpha: 1 },
+        { x: -15, y: 0, scaleX: 1, duration: 0.32, immediateRender: false }, launchAt)
+      .to(wind, { autoAlpha: 0, scaleX: 0.6, duration: 0.12 }, 0.97)
+      .to(orb, { scale: 0.25, duration: 0.1 }, 0.98)
+      .to(orb, { scale: 1.7, autoAlpha: 0, duration: 0.12 }, 1.08)
+      .fromTo(shock, { scale: 0.16, rotation: -15, autoAlpha: 1 }, {
+        scale: 1.15, rotation: 9, duration: 0.23, ease: 'expo.out', immediateRender: false,
+      }, 1.08)
+      .to(shock, { autoAlpha: 0, duration: 0.12 }, 1.22)
+      .set(panel, { attr: { 'data-casting': 'false' } }, 1.21)
+      .set(caster, { autoAlpha: 0 }, 1.21)
+    tl.set(caster, { attr: { 'data-reaching': 'true' } }, throwFrames[0].time)
+    for (const frame of throwFrames) {
+      tl.set(arm.current, { attr: { d: frame.outline } }, frame.time)
+        .set(grip.current, { attr: { transform: gripTransform(frame) } }, frame.time)
+        .set(wand.current, { attr: { transform: `rotate(${frame.angle})` } }, frame.time)
+    }
+    tl.set(caster, { attr: { 'data-lowered': 'true' } }, throwFrames[throwFrames.length - 1].time)
+    smoke.forEach((puff, i) => {
+      const trail = i < trailPuffs
+      const progress = i / trailPuffs
+      const angle = (i - trailPuffs) * 2.4
+      const burstIndex = Math.max(0, i - trailPuffs)
+      const rowIndex = Math.floor(burstIndex / puffsPerLink)
+      const row = rows[rowIndex]
+      const column = burstIndex % puffsPerLink
+      const startX = trail ? tipX * (1 - progress) : Math.cos(angle) * 8
+      const startY = trail ? tipY * (1 - progress) - Math.sin(progress * Math.PI) * 16 : Math.sin(angle) * 7
+      const endX = trail ? startX - 10 : row.left - box.left - box.width / 2 + row.width * (column + 0.5) / puffsPerLink
+      const endY = trail ? startY - 9 : row.top - box.top - box.height / 2 + row.height / 2 + Math.sin(angle) * 3
+      const at = trail ? launchAt + progress * 0.23 : 1.08 + rowIndex * 0.045
+      const scale = trail ? 0.35 + progress * 0.3 : 1.6 + (column % 3) * 0.18
+      const clearAt = at + (trail ? 0.28 : 0.35 + column * 0.018)
+      const roll = (i * 19) % 48 - 24
+      tl.set(puff, { display: 'block', visibility: 'visible', x: startX, y: startY, scale: 0.05, rotation: roll }, at)
+        .to(puff, {
+          x: endX, y: endY, scale, rotation: roll + 22, duration: 0.28, ease: 'power2.out',
+        }, at).to(puff, {
+          x: endX + Math.cos(angle) * 12, y: endY - 16, scale: 0,
+          duration: 0.4, ease: 'sine.inOut',
+        }, clearAt).set(puff, { display: 'none' }, clearAt + 0.4)
+    })
+    links.forEach((link, i) => {
+      const target = rows[i]
+      const at = 1.08 + i * 0.045
+      tl.set(fragments[i], { display: 'block', visibility: 'visible', x: 0, y: 0 }, at).to(fragments[i], {
+        x: target.left - box.left - box.width/2, y: target.bottom - box.top - box.height/2 - 4,
+        duration: 0.2, ease: 'power2.out', immediateRender: false,
+      }, at).set(fragments[i], { display: 'none' }, at + 0.2)
+        .set(link, { visibility: 'visible' }, at + 0.28)
+    })
+  }, { scope: root, dependencies: [active, asset, settled, heldPose, onWandHeld], revertOnUpdate: true })
+
+  return <div ref={root} className={`helperTypography ${styles.spellPanel}`} hidden={!active}>
+    <div data-caster="" data-wand-art="" aria-hidden="true">
+      <GhostWithWand grip={grip} wand={wand} arm={arm}
+        onLoad={event => { void event.currentTarget.decode().then(() => setAsset('ready'), () => setAsset('failed')) }}
+        onError={() => setAsset('failed')} />
+    </div>
+    <svg data-orb="" viewBox="0 0 40 40" aria-hidden="true">
+      <defs>
+        <radialGradient id={orbColor} cx="44%" cy="43%" r="60%">
+          <stop offset="0" stopColor="#f1ffff" />
+          <stop offset=".35" stopColor="#9df8ff" />
+          <stop offset=".68" stopColor="#2dcdf5" />
+          <stop offset="1" stopColor="#1262b5" />
+        </radialGradient>
+      </defs>
+      <circle cx="20" cy="20" r="17" fill={`url(#${orbColor})`} />
+      {[0,120,240].map(angle => <g key={angle} transform={`rotate(${angle} 20 20)`}>
+        <path fill="#136ebc" d="M2 20C4 5 21 0 32 8C20 4 9 13 12 23C14 30 22 31 26 26C21 36 5 31 6 20Q6 14 10 10Q5 13 2 20Z" />
+        <path fill="none" stroke="#d8ffff" strokeWidth="1.15" strokeLinecap="round" d="M4 18Q7 6 19 6M11 18Q11 25 17 27" />
+      </g>)}
+    </svg>
+    <svg data-shock="" viewBox="-50 -50 100 100" aria-hidden="true">
+      <path d="m-49 8 31-12-13-17 21 9 5-34 9 31 26-20-14 28 33 2-33 8 12 24-24-15-11 31-3-30-24 12 15-21Z" fill="white" stroke="currentColor" strokeWidth="1.6"/>
+      <path d="M-32 1Q-34-21-12-29M10 30Q29 24 32 8" fill="none" stroke="currentColor" strokeWidth="2"/>
+    </svg>
+    {Array.from({ length: trailPuffs + burstPuffs }, (_, i) =>
+      <svg key={i} data-puff="" viewBox="0 0 36 32" aria-hidden="true" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M7 24C0 23 1 13 7 12C6 5 15 2 20 7C26 3 33 9 30 15C37 20 30 29 23 26C19 32 10 30 7 24Z"
+          fill={i % 3 === 0 ? '#a9a3dc' : '#b5b9e7'} stroke="#40446d" strokeWidth="1.5" />
+        <path d="M4 18Q4 14 9 13C8 7 15 5 20 9C25 5 31 10 28 15Q32 17 30 21Q27 24 23 21Q19 28 13 24Q11 19 7 21Q4 21 4 18Z"
+          fill={i % 3 === 0 ? '#b7ddf4' : '#c8e8f8'} />
+        <path d="M9 14Q9 8 15 8M21 10Q24 8 26 10" fill="none" stroke="#efffff" strokeWidth="2.1" />
+        <path d="M23 24Q28 26 30 20" fill="none" stroke="#787dab" strokeWidth="1.1" />
+      </svg>
+    )}
+    <svg data-wind="" viewBox="0 0 80 40" aria-hidden="true" fill="none" stroke="currentColor" strokeLinecap="round">
+      <path d="M2 24Q20 9 54 14Q76 16 74 9Q72 4 68 8M14 30Q30 20 49 21M28 6Q44 3 57 7" strokeWidth="2"/>
+    </svg>
+    {sections.map(label => <i key={label} data-fleck="" aria-hidden="true" />)}
+    <nav inert={!ready} aria-label="Portfolio sections">{sections.map(label =>
+      <a href="#helper" key={label} onClick={event => event.preventDefault()}>{label}</a>
+    )}</nav>
+  </div>
+}

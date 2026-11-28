@@ -1,0 +1,19 @@
+# Portfolio instructions
+
+- Design future character movement frame by frame with anime-style timing: anticipation, a readable held pose, acceleration, impact, and follow-through. Keep silhouettes and the viewer-left wand grip consistent between poses.
+
+- Avoid em dashes throughout project-authored content, including website copy, documentation, and code comments. Rephrase with ordinary punctuation.
+- Show each page or reveal only once the assets it needs are ready, including decoded images and loaded fonts.
+- Make every page and interaction responsive on mobile, tablet, and desktop. Verify narrow mobile widths and prevent horizontal page overflow.
+- Use `public/pf.webp` for the profile photo.
+- Keep visited links the same color as unvisited links.
+- On `/helper` and subsequent portfolio routes, use The Last Shuriken for headings and main navigation labels and Bubble Sans for smaller text. Load both local fonts before revealing the route.
+- The dopenclean section is the opening group containing the profile photo, name, subtitle, and social links.
+- Clicking Helper pulls the label, arrow, and hint into a black dot. The dot spreads to the width of Pocket Ghost. Once the full-size character has risen, the opaque ink squeezes inward to a bead and pinches shut. Pocket Ghost floats in place and blinks every three seconds.
+- When 35% of Pocket Ghost's body has emerged, start drawing a thin, rounded outline around the dopenclean section. Let the hem lift clear of the ink. Ghost opens the viewer-right palm, charges a fireball and throws it upward. Flames consume the profile from the point of impact, trailing smoke. After the profile burns away, wait 0.3 seconds, then fly quickly toward the landing spot and slow down on approach.
+- Pause page interactions and scrolling during the Helper sequence. Restore them when Pocket Ghost reaches the landing spot.
+- Switch to `/helper` at landing. Start the wand cast and slide Back in together. The spinning spell bursts into smoke and reveals the links, then Pocket Ghost resumes floating. Direct visits and reloads show the settled scene.
+- Keep the opening wand's straight tapered shaft and banded handle throughout the cast. After release, lower the wand toward the viewer's lower left and hold it there until the next action. On Back, immediately switch to the original flight pose. The ink reopens beneath the original resting pose before the ghost sinks.
+- Center the links horizontally in the viewport on `/helper` and keep the ghost to their left. Reveal each finished link beneath opaque smoke that shrinks away.
+- On Back, fly Pocket Ghost toward its starting point while the dopenclean section returns. Sink the full-size ghost into the ink, gather it into a dot, unfold the Helper prompt, then return to `/`.
+- For a future hand-drawn character, use frame-by-frame black line poses. Hover plays forward, leaving reverses from the current frame, and re-entering changes direction from that same frame. A tap plays the sequence and returns it to rest.
