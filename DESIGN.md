@@ -2,6 +2,10 @@
 
 ## Where to resume
 
+Interactive elements use the portfolio's own touch feedback across all routes. Keyboard navigation retains visible focus.
+
+All four page entries use a white code glyph on a dark tab icon. Phone transitions render their effect canvases at up to 1.25 pixels per CSS pixel, and the KDS album breaks into fewer dust cells on narrow touchscreens.
+
 The owner likes the **index-to-Helper sequence** and explicitly loves the **settled What I Do manga spread**. Use the opening sequence as the motion reference and preserve the spread as the destination. The newest review is **Projects**. The album uses the four supplied app logos, violet ink magic, and same-route reading. Build each case study individually when the owner supplies its story and screenshots.
 
 To see the whole story, start at `/`, click **Helper**, click **What I Do**, then use **Back** twice. For a shorter review, open `/helper`, click **What I Do**, then **Back**. For the Projects review, start at `/helper`, click **Projects**, open a stamp, return with **All projects**, then click **Back** to watch the paper curl into the wand. Direct visits skip the incoming spells.
@@ -256,3 +260,7 @@ The four supporting product photographs were made with the built-in image genera
 **2026-12-04 | Mobile Desk tech stack.** The owner requested a smaller, cleaner tech stack on phones. Reduced the heading, spacing and color bar, kept tool names together and aligned the language shares in two columns. Inspected the 320 px footer and checked alignment and horizontal fit at 320, 360, 390 and 430 px. Verified the wider footer at 768 and 1360 px. The production build passed. Phone readability awaits owner review.
 
 **2026-12-04 | Visible hand-to-hand pass on OMS entry.** The owner could not see how the wand got from right to left. Replaced the single-hand sweep with a horizontal offer, an open receiving mitten, a brief two-handed grip and a separate release. A small push toward the viewer frames both wrists. The loading bay starts clearing on the later spell impact. Inspected ten frames apiece at desktop and narrow-phone size, including a stationary wand during the shared grip. Verified entry, return and focus at 1360, 768 and 320 px, plus reduced motion at 390 px. The production build passed. The handoff is ready for owner review.
+
+**2026-12-04 | Phone interaction performance and tab icon.** The owner reported skipped frames and requested a programming favicon. Reduced full-screen effect resolution and simplified the phone album erosion. Verified the production build and Projects to KDS entry at 320 and 390 px in touch-emulated Edge with no horizontal overflow. Physical phone frame pacing awaits review.
+
+**2026-12-04 | Mobile tap feedback.** Removed the browser's blue tap overlay across the portfolio at the owner's request. Verified transparent tap highlights on links and buttons across all four page entries and the KDS menu in touch-emulated Edge at 320 px. Production build passed. Physical phone review is pending.

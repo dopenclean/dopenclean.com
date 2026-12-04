@@ -15,6 +15,7 @@
 }
 
 :root {
+  -webkit-tap-highlight-color: transparent;
   --page-background: #fff;
   --font-heading: 'Atkinson Hyperlegible Next Variable', sans-serif;
   --font-body: 'Times New Roman', Times, serif;

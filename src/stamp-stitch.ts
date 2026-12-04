@@ -1,3 +1,4 @@
+import { effectPixelRatio } from './draw-frames'
 import { albumWandAngle, readyPose } from './wand-poses'
 
 import { goldWave } from './gold-wave'
@@ -94,7 +95,7 @@ export function stitchStamp(
   layer.append(ink)
   document.body.append(layer)
   const ctx = ink.getContext('2d')!
-  const dpr = Math.min(devicePixelRatio, 2)
+  const dpr = effectPixelRatio(2)
   ink.width = Math.ceil(innerWidth * dpr)
   ink.height = Math.ceil(innerHeight * dpr)
   ctx.scale(dpr, dpr)

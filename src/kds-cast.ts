@@ -1,3 +1,4 @@
+import { effectPixelRatio } from './draw-frames'
 import { drawKdsBody } from './kds-body'
 import { drawKdsBolt } from './kds-discharge'
 import { albumDust } from './album-dust'
@@ -67,7 +68,7 @@ export function kdsCast(source:HTMLElement,guide:HTMLElement,opening:boolean,
     brush.putImageData(pixels,0,0)
   }
   const canvas=document.createElement('canvas')
-  const ratio=Math.min(devicePixelRatio,2)
+  const ratio=effectPixelRatio(2)
   canvas.width=innerWidth*ratio
   canvas.height=innerHeight*ratio
   const ctx=canvas.getContext('2d')!

@@ -1,3 +1,4 @@
+import { effectPixelRatio } from './draw-frames'
 import { drawKdsBody } from './kds-body'
 import { drawKdsBolt } from './kds-discharge'
 import { deskCastArt } from './kds-desk-cast'
@@ -66,7 +67,7 @@ export function kdsBranchCast(guide: HTMLElement, opening: boolean, branch: KdsV
   ghost.style.width = ghost.style.height = size+'px'
   Object.assign(ghost.style,{top:'0',left:'0',right:'auto',margin:'0',animation:'none',transformOrigin:'center'})
   const canvas = document.createElement('canvas')
-  const dpr = Math.min(2, devicePixelRatio)
+  const dpr = effectPixelRatio(2)
   canvas.width = Math.ceil(innerWidth*dpr); canvas.height = Math.ceil(innerHeight*dpr)
   const ctx = canvas.getContext('2d')!
   ctx.scale(dpr,dpr)

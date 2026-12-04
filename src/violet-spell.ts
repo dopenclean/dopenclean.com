@@ -1,3 +1,4 @@
+import { effectPixelRatio } from './draw-frames'
 import { drawContactSmoke } from './contact-smoke'
 
 const plum = '#432064'
@@ -32,7 +33,7 @@ function brush(ctx: CanvasRenderingContext2D, sample: (t: number) => Point, widt
 export function violetEffects(layer: HTMLElement) {
   const canvas = document.createElement('canvas')
   const w = layer.clientWidth, h = layer.clientHeight
-  const density = Math.min(1.5,devicePixelRatio)
+  const density = effectPixelRatio(1.5)
   canvas.width = Math.ceil(w*density)
   canvas.height = Math.ceil(h*density)
   canvas.style.cssText = 'position:absolute;inset:0;width:100%;height:100%'

@@ -1,3 +1,4 @@
+import { effectPixelRatio } from './draw-frames'
 import './scene-transition.css'
 import { drawFrames } from './draw-frames'
 import { breakLens } from './lens-break'
@@ -27,7 +28,7 @@ async function shootAtCamera(ghost: HTMLElement, layer: HTMLElement, enter: () =
   canvas.className = 'camera-lightning'
   const w = layer.clientWidth
   const h = layer.clientHeight
-  const dpr = Math.min(1.5, devicePixelRatio)
+  const dpr = effectPixelRatio(1.5)
   canvas.width = Math.ceil(w*dpr)
   canvas.height = Math.ceil(h*dpr)
   layer.append(canvas)

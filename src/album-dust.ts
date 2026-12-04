@@ -19,7 +19,8 @@ export function albumDust(sheet: HTMLElement, rect: DOMRect, hit: { x: number; y
   sheet.before(svg)
   let seed = 7451
   const random = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296)
-  const step = Math.max(13, Math.max(rect.width, rect.height) / 24)
+  const subdivisions = matchMedia('(pointer: coarse) and (max-width: 600px)').matches ? 17 : 24
+  const step = Math.max(13, Math.max(rect.width, rect.height) / subdivisions)
   type Flake = {
     x: number; y: number; wind: number; lift: number; curl: number
     spin: number; size: number; lag: number; life: number; color: string

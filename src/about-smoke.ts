@@ -1,3 +1,4 @@
+import { effectPixelRatio } from './draw-frames'
 import { drawFrames } from './draw-frames'
 import { drawContactSmoke } from './contact-smoke'
 
@@ -5,7 +6,7 @@ export async function smokeIntoAbout(layer: HTMLElement, orb: HTMLElement, tip: 
   const canvas = document.createElement('canvas')
   const width = layer.clientWidth
   const height = layer.clientHeight
-  const density = Math.min(devicePixelRatio, 1.5)
+  const density = effectPixelRatio(1.5)
   canvas.width = Math.ceil(width * density)
   canvas.height = Math.ceil(height * density)
   canvas.style.cssText = 'position:absolute;inset:0;width:100%;height:100%'
