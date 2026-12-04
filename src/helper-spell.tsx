@@ -1,11 +1,11 @@
 import { KdsChargeArt } from './kds-charge-art'
-import { useId, useRef, useState, type ReactEventHandler, type RefObject } from 'react'
+import { useEffect, useId, useRef, useState, type ReactEventHandler, type RefObject } from 'react'
 import { useGSAP } from '@gsap/react'
 import gsap from 'gsap'
 import styles from './index-header.module.css'
 import { castBetweenScenes } from './scene-transition'
 import { readyPose, restingGrip, throwFrames } from './wand-poses'
-import { projectScene } from './project-motion'
+import { prepareProjectAssets, projectScene } from './project-motion'
 
 const sections = ['What I Do', 'Projects', 'Experiments', 'Philosophy']
 const trailPuffs = 7
@@ -102,6 +102,16 @@ export function HelperSpell({ active, settled, heldPose, onWandHeld }: {
   const [asset, setAsset] = useState<'loading' | 'ready' | 'failed'>('loading')
   const [ready, setReady] = useState(false)
 
+  useEffect(() => {
+    if (!active || !ready) return
+    if (typeof window.requestIdleCallback === 'function') {
+      const idle = window.requestIdleCallback(() => { void prepareProjectAssets() })
+      return () => window.cancelIdleCallback(idle)
+    }
+    const timer = window.setTimeout(() => { void prepareProjectAssets() }, 250)
+    return () => window.clearTimeout(timer)
+  }, [active, ready])
+
   useGSAP(() => {
     setReady(false)
     if (!active || !root.current || !heldPose.current || asset === 'loading') return
@@ -130,7 +140,7 @@ export function HelperSpell({ active, settled, heldPose, onWandHeld }: {
     const releaseTip = wandTip(releasePose, 5, size)
     const tipX = x + 4 + releaseTip.x
     const tipY = y + releaseTip.y
-    const tl = gsap.timeline({ onComplete: () => setReady(true) })
+    const tl = gsap.timeline()
     tl.set(caster, { width: size, height: size, xPercent: -50, yPercent: -50, x, y, autoAlpha: 1 })
       .set(panel, { attr: { 'data-casting': 'true' } }, 0)
       .call(() => onWandHeld(true), [], 0)
@@ -164,6 +174,7 @@ export function HelperSpell({ active, settled, heldPose, onWandHeld }: {
         .set(wand.current, { attr: { transform: `rotate(${frame.angle})` } }, frame.time)
     }
     tl.set(caster, { attr: { 'data-lowered': 'true' } }, throwFrames[throwFrames.length - 1].time)
+    const puffAnimations: Animation[] = []
     smoke.forEach((puff, i) => {
       const trail = i < trailPuffs
       const progress = i / trailPuffs
@@ -180,13 +191,26 @@ export function HelperSpell({ active, settled, heldPose, onWandHeld }: {
       const scale = trail ? 0.35 + progress * 0.3 : 1.6 + (column % 3) * 0.18
       const clearAt = at + (trail ? 0.28 : 0.35 + column * 0.018)
       const roll = (i * 19) % 48 - 24
-      tl.set(puff, { display: 'block', visibility: 'visible', x: startX, y: startY, scale: 0.05, rotation: roll }, at)
-        .to(puff, {
-          x: endX, y: endY, scale, rotation: roll + 22, duration: 0.28, ease: 'power2.out',
-        }, at).to(puff, {
-          x: endX + Math.cos(angle) * 12, y: endY - 16, scale: 0,
-          duration: 0.4, ease: 'sine.inOut',
-        }, clearAt).set(puff, { display: 'none' }, clearAt + 0.4)
+      const holdEnd = Math.max(.28, clearAt - at)
+      const duration = holdEnd + .4
+      const transform = (x: number, y: number, zoom: number, rotation: number) =>
+        `translate3d(${x}px,${y}px,0) rotate(${rotation}deg) scale(${zoom})`
+      const peak = transform(endX, endY, scale, roll + 22)
+      tl.call(() => {
+        const sprite = puff as HTMLElement
+        sprite.style.visibility = 'visible'
+        const animation = sprite.animate([
+          { transform: transform(startX, startY, .05, roll), easing: 'cubic-bezier(.22,.61,.36,1)' },
+          { transform: peak, offset: .28 / duration },
+          { transform: peak, offset: holdEnd / duration, easing: 'ease-in-out' },
+          { transform: transform(endX + Math.cos(angle) * 12, endY - 16, 0, roll + 22) },
+        ], { duration: duration * 1000 })
+        animation.onfinish = () => {
+          sprite.style.visibility = 'hidden'
+          if (i === smoke.length - 1) setReady(true)
+        }
+        puffAnimations.push(animation)
+      }, [], at)
     })
     links.forEach((link, i) => {
       const target = rows[i]
@@ -197,6 +221,10 @@ export function HelperSpell({ active, settled, heldPose, onWandHeld }: {
       }, at).set(fragments[i], { display: 'none' }, at + 0.2)
         .set(link, { visibility: 'visible' }, at + 0.28)
     })
+    return () => {
+      puffAnimations.forEach(animation => animation.cancel())
+      smoke.forEach(puff => (puff as HTMLElement).style.removeProperty('visibility'))
+    }
   }, { scope: root, dependencies: [active, asset, settled, heldPose, onWandHeld], revertOnUpdate: true })
 
   return <div ref={root} className={`helperTypography ${styles.spellPanel}`} hidden={!active}>
@@ -225,14 +253,14 @@ export function HelperSpell({ active, settled, heldPose, onWandHeld }: {
       <path d="M-32 1Q-34-21-12-29M10 30Q29 24 32 8" fill="none" stroke="currentColor" strokeWidth="2"/>
     </svg>
     {Array.from({ length: trailPuffs + burstPuffs }, (_, i) =>
-      <svg key={i} data-puff="" viewBox="0 0 36 32" aria-hidden="true" strokeLinecap="round" strokeLinejoin="round">
+      <div key={i} data-puff="" aria-hidden="true"><svg viewBox="0 0 36 32" aria-hidden="true" strokeLinecap="round" strokeLinejoin="round">
         <path d="M7 24C0 23 1 13 7 12C6 5 15 2 20 7C26 3 33 9 30 15C37 20 30 29 23 26C19 32 10 30 7 24Z"
           fill={i % 3 === 0 ? '#a9a3dc' : '#b5b9e7'} stroke="#40446d" strokeWidth="1.5" />
         <path d="M4 18Q4 14 9 13C8 7 15 5 20 9C25 5 31 10 28 15Q32 17 30 21Q27 24 23 21Q19 28 13 24Q11 19 7 21Q4 21 4 18Z"
           fill={i % 3 === 0 ? '#b7ddf4' : '#c8e8f8'} />
         <path d="M9 14Q9 8 15 8M21 10Q24 8 26 10" fill="none" stroke="#efffff" strokeWidth="2.1" />
         <path d="M23 24Q28 26 30 20" fill="none" stroke="#787dab" strokeWidth="1.1" />
-      </svg>
+      </svg></div>
     )}
     <svg data-wind="" viewBox="0 0 80 40" aria-hidden="true" fill="none" stroke="currentColor" strokeLinecap="round">
       <path d="M2 24Q20 9 54 14Q76 16 74 9Q72 4 68 8M14 30Q30 20 49 21M28 6Q44 3 57 7" strokeWidth="2"/>

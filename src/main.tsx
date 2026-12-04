@@ -211,11 +211,11 @@ const root = createRoot(container)
 const currentSection = () => location.pathname.match(/\/(about|projects)(?:\.html)?\/?$/)?.[1]
 let section = currentSection()
 
-function renderPage(arrival = false, prepare = false) {
+function renderPage(arrival = false, prepare = false, foldingIn = false) {
   section = currentSection()
   document.title = section === 'about' ? 'What I Do | dopenclean' : section === 'projects' ? 'Projects | dopenclean' : 'dopenclean'
   root.render(<StrictMode>
-    {!section && <IndexHeader />}
+    {(!section || foldingIn) && <div hidden={foldingIn}><IndexHeader /></div>}
     {(section === 'about' || prepare) && <div data-preparing-about={prepare || undefined} inert={prepare}>
       <About fromHelper={arrival || prepare} />
     </div>}
@@ -224,7 +224,11 @@ function renderPage(arrival = false, prepare = false) {
 }
 
 window.addEventListener('prepare-about', () => renderPage(false, true))
-window.addEventListener('scene-navigation', () => renderPage(true))
+window.addEventListener('scene-navigation', event => renderPage(true, false, (event as CustomEvent).detail?.foldingIn))
+// Release Helper's completed animation timelines after the last moving cel.
+window.addEventListener('project-fold-complete', () => {
+  if (currentSection() === 'projects') renderPage()
+})
 window.addEventListener('popstate', () => {
   if (section !== currentSection()) renderPage()
 })

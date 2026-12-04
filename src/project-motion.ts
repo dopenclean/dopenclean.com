@@ -7,10 +7,13 @@ import { ledgerArt } from './hyper-eater'
 import { cameraPose } from './scene-transition'
 import kdsStorm from './kds-storm.svg?no-inline'
 
+export const kdsInkEcho = new Image()
+
 let assets: Promise<void> | undefined
 export let projectAssetsReady = false
 export function prepareProjectAssets() {
   if (!assets) {
+    kdsInkEcho.src = import.meta.env.BASE_URL + 'projects/kds-ink-echo.png'
     const ghost = new Image()
     ghost.src = `${import.meta.env.BASE_URL}helper-cast.webp`
     const flight = new Image()
@@ -20,7 +23,7 @@ export function prepareProjectAssets() {
       image.src = src
       return image.decode()
     })
-    assets = Promise.allSettled([...artwork, ghost.decode(), flight.decode(), document.fonts.load('1em "The Last Shuriken"'),
+    assets = Promise.allSettled([...artwork, kdsInkEcho.decode(), ghost.decode(), flight.decode(), document.fonts.load('1em "The Last Shuriken"'),
       document.fonts.load('1em "Bubble Sans"')]).then(() => { projectAssetsReady = true })
   }
   return assets
@@ -50,7 +53,7 @@ export async function projectScene(ghost: HTMLElement, target: HTMLElement, url:
   const originalVisibility = ghost.style.visibility
   function navigate(replay: boolean) {
     history.pushState({replaySpell:replay, projectReturn:replay},'',url)
-    flushSync(()=>window.dispatchEvent(new Event('scene-navigation')))
+    flushSync(()=>window.dispatchEvent(new CustomEvent('scene-navigation', {detail:{foldingIn:opening}})))
     window.scrollTo(0,0)
   }
   function frames(duration: number, draw: (t: number)=>void) {
@@ -347,6 +350,7 @@ export async function projectScene(ghost: HTMLElement, target: HTMLElement, url:
     overlay.remove()
     root.inert=false
     window.removeEventListener('popstate',cancel)
+    if (opening) window.dispatchEvent(new Event('project-fold-complete'))
   }
 }
 

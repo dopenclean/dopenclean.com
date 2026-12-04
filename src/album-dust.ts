@@ -26,7 +26,7 @@ export function albumDust(sheet: HTMLElement, rect: DOMRect, hit: { x: number; y
     spin: number; size: number; lag: number; life: number; color: string
     kickX: number; kickY: number
   }
-  const cells: { x: number; y: number; time: number; flakes: Flake[] }[] = []
+  const cells: { x: number; y: number; time: number; finalHole: string; flakes: Flake[] }[] = []
   for (let row = 0; row <= Math.ceil(rect.height / step); row++) {
     for (let col = 0; col <= Math.ceil(rect.width / step); col++) {
       const x = (col + (random() - .5) * .64) * step
@@ -47,7 +47,7 @@ export function albumDust(sheet: HTMLElement, rect: DOMRect, hit: { x: number; y
         lag: .03 + random()*.07, life: .40 + random()*.23,
         color: random() < .27 ? (stamp?.ink || '#837b70') : (stamp?.paper || '#fff8e9'),
       }))
-      cells.push({x,y,time:Math.max(0,time),flakes})
+      cells.push({x,y,finalHole:'',time:Math.max(0,time),flakes})
     }
   }
   let cleared = false
@@ -59,11 +59,14 @@ export function albumDust(sheet: HTMLElement, rect: DOMRect, hit: { x: number; y
       if (!cleared) {
         const u = Math.min(1, Math.max(0, local / .34))
         if (u < 1) allOpen = false
-        if (u > 0) {
+        if (cell.finalHole) path += cell.finalHole
+        else if (u > 0) {
           // Overlapping, uneven six-sided bites perforate the border and ink together.
           const r = step * 1.75 * u
           const {x,y} = cell
-          path += `M${(x-r).toFixed(1)} ${y.toFixed(1)}l${(.46*r).toFixed(1)} ${(-.8*r).toFixed(1)} ${r.toFixed(1)} ${(-.12*r).toFixed(1)} ${(.65*r).toFixed(1)} ${(.64*r).toFixed(1)} ${(-.39*r).toFixed(1)} ${(.94*r).toFixed(1)} ${(-1.03*r).toFixed(1)} ${(.18*r).toFixed(1)}Z`
+          const hole = `M${(x-r).toFixed(1)} ${y.toFixed(1)}l${(.46*r).toFixed(1)} ${(-.8*r).toFixed(1)} ${r.toFixed(1)} ${(-.12*r).toFixed(1)} ${(.65*r).toFixed(1)} ${(.64*r).toFixed(1)} ${(-.39*r).toFixed(1)} ${(.94*r).toFixed(1)} ${(-1.03*r).toFixed(1)} ${(.18*r).toFixed(1)}Z`
+          path += hole
+          if (u === 1) cell.finalHole = hole
         }
       }
       for (const f of cell.flakes) {

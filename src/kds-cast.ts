@@ -1,6 +1,7 @@
 import { effectPixelRatio } from './draw-frames'
 import { drawKdsBody } from './kds-body'
 import { drawKdsBolt } from './kds-discharge'
+import { kdsInkEcho } from './project-motion'
 import { albumDust } from './album-dust'
 import { bayReveal } from './kds-bay-reveal'
 import { albumWandAngle, readyPose } from './wand-poses'
@@ -26,7 +27,6 @@ export function kdsCast(source:HTMLElement,guide:HTMLElement,opening:boolean,
   const paper=guide.parentElement!.querySelector<HTMLElement>('.project-paper')!
   const captureAlbum=()=>({
     sheet:snapshot(paper), ghost:snapshot(guide),
-    logo:paper.querySelector<HTMLImageElement>('.stamp-kds-online-shop img')!,
     stamp:paper.querySelector<HTMLElement>('.stamp-kds-online-shop .stamp-logo')!.getBoundingClientRect(),
   })
   const captureSplit=()=>({
@@ -46,27 +46,14 @@ export function kdsCast(source:HTMLElement,guide:HTMLElement,opening:boolean,
   const ghost=album.ghost.clone
   const albumLogo=album.sheet.clone.querySelector<HTMLElement>('.stamp-kds-online-shop .stamp-logo')!
   albumLogo.style.visibility='hidden'
-  const destinations=split.logos.map(({src})=>{
+  split.sheet.clone.querySelectorAll<HTMLElement>('.kds-pair img').forEach(img => { img.style.visibility='hidden' })
+  const destinations=split.logos.map(({src,rect})=>{
     const img=new Image()
     img.src=src
     img.className='kds-token'
+    Object.assign(img.style,{left:'0',top:'0',width:rect.width+'px',height:rect.width+'px'})
     return img
   })
-  // Isolate the printed white K so its ink leaves a trail while the badge stays solid.
-  const echo=document.createElement('canvas')
-  echo.width=echo.height=96
-  const brush=echo.getContext('2d')!
-  const printed=album.logo
-  if(printed.complete && printed.naturalWidth){
-    brush.drawImage(printed,0,0,96,96)
-    const pixels=brush.getImageData(0,0,96,96)
-    for(let n=0;n<pixels.data.length;n+=4){
-      const white=Math.min(pixels.data[n],pixels.data[n+1],pixels.data[n+2])
-      pixels.data[n+3]*=Math.max(0,(white-150)/105)
-      pixels.data[n]=53; pixels.data[n+1]=193; pixels.data[n+2]=255
-    }
-    brush.putImageData(pixels,0,0)
-  }
   const canvas=document.createElement('canvas')
   const ratio=effectPixelRatio(2)
   canvas.width=innerWidth*ratio
@@ -76,6 +63,8 @@ export function kdsCast(source:HTMLElement,guide:HTMLElement,opening:boolean,
   layer.append(daylight,album.sheet.clone,split.sheet.clone,...destinations,canvas,ghost)
   document.body.append(layer)
   main.inert=true
+  const previousVisibility=main.style.visibility
+  main.style.visibility='hidden'
   const start=midpoint(album.stamp), perch={x:split.sheet.rect.left+split.sheet.rect.width/2,y:split.logos[0].rect.top-32}
   const origin=midpoint(album.ghost.rect), destination=midpoint(split.ghost)
   // DOMRects include the idle tilt. Use the original artwork dimensions and
@@ -91,8 +80,8 @@ export function kdsCast(source:HTMLElement,guide:HTMLElement,opening:boolean,
   function arc(a:Point,b:Point,u:number,height:number) {
     return {x:mix(a.x,b.x,u),y:mix(a.y,b.y,u)-4*u*(1-u)*height}
   }
-  function aimAt(point:Point) {
-    const local=new DOMPoint(point.x,point.y).matrixTransform(grip.getScreenCTM()!.inverse())
+  function aimAt(point:Point, gripMatrix:DOMMatrix) {
+    const local=new DOMPoint(point.x,point.y).matrixTransform(gripMatrix.inverse())
     const angle=Math.atan2(local.x,-local.y)*180/Math.PI
     return angle + 360*Math.round((465-angle)/360)
   }
@@ -107,6 +96,7 @@ export function kdsCast(source:HTMLElement,guide:HTMLElement,opening:boolean,
   function cleanup(){
     if(closed)return
     closed=true;cancelAnimationFrame(frame);layer.remove();main.inert=false
+    main.style.visibility=previousVisibility
     window.removeEventListener('resize',finish)
   }
   function finish(){cleanup();done()}
@@ -123,7 +113,6 @@ export function kdsCast(source:HTMLElement,guide:HTMLElement,opening:boolean,
     album.sheet.clone.style.opacity=String(unfold)
     album.sheet.clone.style.clipPath=`circle(${unfold*Math.hypot(album.sheet.rect.width,album.sheet.rect.height)}px at ${start.x-album.sheet.rect.left}px ${start.y-album.sheet.rect.top}px)`
     split.sheet.clone.style.opacity=String(1-hook)
-    split.sheet.clone.querySelectorAll<HTMLElement>('.kds-pair img').forEach(el=>el.style.visibility='hidden')
     ghost.style.setProperty('--kds-power','1')
     const pull=phase(t,.04,.40)
     const anticipation=Math.sin(Math.PI*phase(Math.min(t,merge),.86,1.19))
@@ -187,7 +176,7 @@ export function kdsCast(source:HTMLElement,guide:HTMLElement,opening:boolean,
       const x=mix(p.x,seal.x,gather)+side*18*swing
       const y=mix(p.y,seal.y,gather)+side*35*swing
       const size=mix(mix(r.width,10,gather),badgeWidth,growing)
-      Object.assign(img.style,{left:x+'px',top:y+'px',width:size+'px',height:size+'px',opacity:String(i?1-phase(t,.82,merge):1),transform:`translate(-50%,-50%) rotate(${side*22*swing}deg) scale(${1+.07*seat},${1-.07*seat})`})
+      Object.assign(img.style,{opacity:String(i?1-phase(t,.82,merge):1),transform:`translate3d(${x}px,${y}px,0) translate(-50%,-50%) rotate(${side*22*swing}deg) scale(${size/r.width*(1+.07*seat)},${size/r.width*(1-.07*seat)})`})
       const tension=hook*(1-phase(t,.89,1.14))
       drawKdsBolt(ctx,tip,{x,y},tension,t,3+i)
       if(tension>0 && gather<.98){
@@ -260,20 +249,22 @@ export function kdsCast(source:HTMLElement,guide:HTMLElement,opening:boolean,
       y:mix(mix(mix(readyPose.y,guard.y,raise),releaseHand.y,drive)+51*Math.sin(Math.PI*drive),readyPose.y,recover)
     }
     actor.hold(hand,14*load+8*torso)
-    const aim=aimAt(token)
+    const gripMatrix=grip.getScreenCTM()!
+    const aim=aimAt(token,gripMatrix)
     const flick=mix(mix(albumWandAngle,326,raise),aim,wrist)
-    wand.setAttribute('transform',`rotate(${mix(flick,albumWandAngle+360,recover)})`)
+    const angle=mix(flick,albumWandAngle+360,recover)
+    wand.setAttribute('transform',`rotate(${angle})`)
+    const tip=new DOMPoint(0,-218).matrixTransform(gripMatrix.rotate(angle))
     revealBay?.(t-stampContact)
     split.sheet.clone.style.opacity=String(phase(t,4.70,5.25))
-    split.sheet.clone.querySelectorAll<HTMLElement>('.kds-pair img').forEach(el=>el.style.visibility='hidden')
     destinations.forEach((img,i)=>{
       const dest=split.logos[i].rect,p=midpoint(dest)
       const x=mix(token.x,p.x,fork),y=mix(token.y,p.y,fork)-Math.sin(Math.PI*fork)*(i?18:25)
       const size=mix(mix(Math.min(album.stamp.width,album.stamp.height),58,carry),dest.width,fork)
       const recoil=Math.sin(Math.PI*separation)*(i?1:-1)
-      img.style.transform=`translate(-50%,-50%) rotate(${recoil*12}deg) scale(${1+.10*Math.abs(recoil)+.17*compress},${1-.10*Math.abs(recoil)-.16*compress})`
+      img.style.transform=`translate3d(${x+shake}px,${y-shake*.38}px,0) translate(-50%,-50%) rotate(${recoil*12}deg) scale(${size/dest.width*(1+.10*Math.abs(recoil)+.17*compress)},${size/dest.width*(1-.10*Math.abs(recoil)-.16*compress)})`
       img.style.filter=separation===1?'none':`drop-shadow(0 0 ${night*2}px rgba(113,204,255,${night*.75*(1-separation)}))`
-      Object.assign(img.style,{left:(x+shake)+'px',top:(y-shake*.38)+'px',width:size+'px',height:size+'px',opacity:String(i?phase(t,4.20,4.48):1)})
+      img.style.opacity=String(i?phase(t,4.20,4.48):1)
     })
     ctx.clearRect(0,0,innerWidth,innerHeight)
     const charge=phase(t,.54,.68)
@@ -291,7 +282,6 @@ export function kdsCast(source:HTMLElement,guide:HTMLElement,opening:boolean,
       }
     }
     ctx.globalAlpha=1
-    const tip=tipPoint()
     const current=phase(t,stampContact,stampContact+.12)*(1-phase(t,3.56,3.98))
     if(current>0){
       const size=mix(Math.min(album.stamp.width,album.stamp.height),58,carry)
@@ -301,17 +291,17 @@ export function kdsCast(source:HTMLElement,guide:HTMLElement,opening:boolean,
       ctx.rect(0,0,innerWidth,innerHeight)
       ctx.rect(token.x-size*.5,token.y-size*.5,size,size)
       ctx.clip('evenodd')
-      for(let i=3;i>0;i--){
+      for(let i=kdsInkEcho.naturalWidth ? 3 : 0;i>0;i--){
         const past=phase(t-i*.115,1.30,2.82)
         const x=mix(start.x,perch.x,past),y=mix(start.y,perch.y,past)-48*Math.sin(Math.PI*past)
         const pastSize=mix(Math.min(album.stamp.width,album.stamp.height),58,past)
         ctx.globalAlpha=current*(.70-.15*i)
-        ctx.drawImage(echo,x-pastSize/2,y-pastSize/2,pastSize,pastSize)
+        ctx.drawImage(kdsInkEcho,x-pastSize/2,y-pastSize/2,pastSize,pastSize)
       }
       ctx.restore()
-      if(beat>0 && beat<.40){
+      if(kdsInkEcho.naturalWidth && beat>0 && beat<.40){
         ctx.globalAlpha=.7*(1-beat/.40)
-        ctx.drawImage(echo,token.x-size/2,token.y-size/2,size,size)
+        ctx.drawImage(kdsInkEcho,token.x-size/2,token.y-size/2,size,size)
         ctx.globalAlpha=1
       }
       if(beat>0 && beat<.56){

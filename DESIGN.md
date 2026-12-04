@@ -2,6 +2,8 @@
 
 ## Where to resume
 
+Helper smoke uses browser-animated sprites. The settled menu prepares album art during idle time. Folding strips only carry visible stamp artwork, and KDS moves its badges using transforms.
+
 Interactive elements use the portfolio's own touch feedback across all routes. Keyboard navigation retains visible focus.
 
 All four page entries use a white code glyph on a dark tab icon. Phone transitions render their effect canvases at up to 1.25 pixels per CSS pixel, and the KDS album breaks into fewer dust cells on narrow touchscreens.
@@ -264,3 +266,5 @@ The four supporting product photographs were made with the built-in image genera
 **2026-12-04 | Phone interaction performance and tab icon.** The owner reported skipped frames and requested a programming favicon. Reduced full-screen effect resolution and simplified the phone album erosion. Verified the production build and Projects to KDS entry at 320 and 390 px in touch-emulated Edge with no horizontal overflow. Physical phone frame pacing awaits review.
 
 **2026-12-04 | Mobile tap feedback.** Removed the browser's blue tap overlay across the portfolio at the owner's request. Verified transparent tap highlights on links and buttons across all four page entries and the KDS menu in touch-emulated Edge at 320 px. Production build passed. Physical phone review is pending.
+
+**2026-12-04 | Transition frame pacing.** The owner reported stalls in Helper smoke, the Projects fold and both directions of the KDS cast. Reduced smoke animation work, stamp decoding and fold setup, deferred Helper cleanup until landing, and removed per-frame badge resizing and on-click pixel readback. Verified the production build and mobile-emulated navigation. In the final 390 px, 4x CPU-throttled run, Helper and KDS return had zero frame intervals over 33.5 ms, the fold had two and KDS entry had one. The longest fold interval was 100 ms. Physical phone pacing awaits review.

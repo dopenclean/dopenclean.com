@@ -271,7 +271,8 @@
   filter: drop-shadow(0 0 2px rgb(49 201 255 / 50%));
 }
 .spellPanel [data-shock] { width: 96px; margin: -48px; }
-.spellPanel [data-puff] { display: none; z-index: 2; width: 36px; margin: -16px 0 0 -18px; }
+.spellPanel [data-puff] { z-index: 2; width: 36px; margin: -16px 0 0 -18px; }
+.spellPanel [data-puff] svg { display: block; width: 100%; }
 .spellPanel [data-wind] { width: 76px; margin: -19px 0 0 -76px; }
 .spellPanel [data-fleck] { display: none; width: 5px; height: 5px; border-radius: 50%; background: #111; }
 

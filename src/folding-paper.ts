@@ -2,8 +2,8 @@
 // projected end of the preceding panel, so the artwork stays joined mid-fold.
 export function foldedAlbum(paper: HTMLElement, overlay: HTMLElement, absorbing = false) {
   const bounds = paper.getBoundingClientRect()
-  const stamps = paper.querySelectorAll('.project-stamp')
-  const topOfRow = (index: number) => stamps[index].getBoundingClientRect().top - bounds.top - 6
+  const stampBounds = Array.from(paper.querySelectorAll('.project-stamp'), stamp => stamp.getBoundingClientRect())
+  const topOfRow = (index: number) => stampBounds[index].top - bounds.top - 6
   const cuts = absorbing
     ? Array.from({length:9},(_,i)=>bounds.height*i/8)
     : [0, topOfRow(0), topOfRow(2), bounds.height]
@@ -16,6 +16,14 @@ export function foldedAlbum(paper: HTMLElement, overlay: HTMLElement, absorbing 
     piece.className='album-fold'
     piece.style.height = (cuts[i+1]-top+.45)+'px'
     const print = paper.cloneNode(true) as HTMLElement
+    // Keep grid tracks in place, but only paint stamp artwork in strips it intersects.
+    print.querySelectorAll<HTMLElement>('.project-stamp').forEach((stamp, index) => {
+      const rect = stampBounds[index]
+      if (rect.bottom < bounds.top + top - 4 || rect.top > bounds.top + cuts[i+1] + 4) {
+        stamp.replaceChildren()
+        stamp.style.height = rect.height + 'px'
+      }
+    })
     print.style.cssText=`position:absolute;left:0;top:${-top}px;width:${bounds.width}px;height:${bounds.height}px;margin:0;pointer-events:none`
     // Each duplicated print owns its hatch definitions.
     print.querySelectorAll('[id]').forEach(def=>{
