@@ -2,6 +2,8 @@ import { StrictMode, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BsEnvelopeFill, BsFacebook, BsGithub, BsTelegram } from 'react-icons/bs'
 import { HelperGhost, type HelperPhase } from './helper-ghost'
+import { About } from './about'
+import { Projects } from './projects'
 import './fonts.css'
 import styles from './index-header.module.css'
 
@@ -205,8 +207,25 @@ if (!container) {
   throw new Error('Missing React root element')
 }
 
-createRoot(container).render(
-  <StrictMode>
-    <IndexHeader />
-  </StrictMode>,
-)
+const root = createRoot(container)
+const currentSection = () => location.pathname.match(/\/(about|projects)(?:\.html)?\/?$/)?.[1]
+let section = currentSection()
+
+function renderPage(arrival = false, prepare = false) {
+  section = currentSection()
+  document.title = section === 'about' ? 'What I Do | dopenclean' : section === 'projects' ? 'Projects | dopenclean' : 'dopenclean'
+  root.render(<StrictMode>
+    {!section && <IndexHeader />}
+    {(section === 'about' || prepare) && <div data-preparing-about={prepare || undefined} inert={prepare}>
+      <About fromHelper={arrival || prepare} />
+    </div>}
+    {section === 'projects' && <Projects />}
+  </StrictMode>)
+}
+
+window.addEventListener('prepare-about', () => renderPage(false, true))
+window.addEventListener('scene-navigation', () => renderPage(true))
+window.addEventListener('popstate', () => {
+  if (section !== currentSection()) renderPage()
+})
+renderPage()

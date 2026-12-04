@@ -1,7 +1,11 @@
+import { KdsChargeArt } from './kds-charge-art'
 import { useId, useRef, useState, type ReactEventHandler, type RefObject } from 'react'
 import { useGSAP } from '@gsap/react'
 import gsap from 'gsap'
 import styles from './index-header.module.css'
+import { castBetweenScenes } from './scene-transition'
+import { readyPose, restingGrip, throwFrames } from './wand-poses'
+import { projectScene } from './project-motion'
 
 const sections = ['What I Do', 'Projects', 'Experiments', 'Philosophy']
 const trailPuffs = 7
@@ -9,37 +13,8 @@ const puffsPerLink = 5
 const burstPuffs = sections.length * puffsPerLink
 // Opening sprite proportions, measured from the grip on the 512-unit casting canvas.
 const wandLength = 218
-const restingGrip = { x: 216, y: 301, angle: -16 }
+const releasePose = throwFrames[1]
 const windupGrip = { ...restingGrip, angle: -24 }
-const readyPose = {
-  x: 150, y: 347, angle: 236,
-  outline: 'M173 264C181 280 166 302 147 321C133 322 123 334 124 346C125 361 136 372 151 372Q167 372 175 353Q194 341 205 326',
-}
-const releasePose = {
-  time: 0.62, x: 365, y: 236, angle: 78,
-  outline: 'M195 282C228 267 258 265 291 251L332 232C339 222 350 213 363 213C378 212 389 223 389 236C389 251 378 261 364 262Q348 263 339 255C300 282 251 318 211 329',
-}
-const throwFrames = [
-  {
-    time: 0.56, x: 283, y: 263, angle: 27,
-    outline: 'M195 281Q232 277 254 254C259 244 271 234 283 236C298 236 308 248 307 264C306 279 293 290 278 286Q265 283 262 278C252 294 232 320 211 329',
-  },
-  releasePose,
-  {
-    time: 0.78, x: 343, y: 261, angle: 103,
-    outline: 'M195 281C230 269 264 269 308 254C316 244 328 237 342 237C358 236 368 248 367 261C367 275 356 285 342 286Q329 287 319 279C281 295 251 318 211 329',
-  },
-  {
-    time: 0.91, x: 314, y: 290, angle: 124,
-    outline: 'M195 282Q236 283 284 282C291 269 303 263 315 265C329 266 339 277 339 291C338 305 327 316 313 316Q297 316 287 307Q248 321 211 329',
-  },
-  { time: 0.98, x: 260, y: 312, angle: 166,
-    outline: 'M195 282Q227 286 243 292Q259 280 272 290C291 304 282 331 263 338Q245 342 235 328L211 329' },
-  { time: 1.05, x: 192, y: 331, angle: 207,
-    outline: 'M195 282Q191 295 185 308C171 311 165 323 169 338Q178 360 199 353Q212 349 216 337L221 324' },
-  { time: 1.13, ...readyPose },
-]
-
 function gripTransform({ x, y }: typeof restingGrip) {
   return `translate(${x} ${y})`
 }
@@ -55,10 +30,12 @@ function wandTip(grip: typeof restingGrip, bodyTilt: number, size: number) {
   }
 }
 
-export function GhostWithWand({ grip, wand, arm, atReady = false, onLoad, onError }: {
+export function GhostWithWand({ grip, wand, arm, electricArt, atReady = false, angle, onLoad, onError }: {
   grip?: RefObject<SVGGElement | null>
   wand?: RefObject<SVGGElement | null>
   arm?: RefObject<SVGPathElement | null>
+  angle?: number
+  electricArt?: boolean
   atReady?: boolean
   onLoad?: ReactEventHandler<HTMLImageElement>
   onError?: ReactEventHandler<HTMLImageElement>
@@ -68,18 +45,44 @@ export function GhostWithWand({ grip, wand, arm, atReady = false, onLoad, onErro
   return <>
     <img src={body} alt="" onLoad={onLoad} onError={onError} />
     <svg viewBox="0 0 512 512">
+      <g className="wand-blink" opacity="0" fill="#fdfdfd" aria-hidden="true">
+        <g transform="translate(255 185) rotate(-16)">
+          <g className="wand-lid"><ellipse rx="22" ry="30"/><path d="M-17 9Q0 22 17 9" fill="none" stroke="#101010" strokeWidth="6" strokeLinecap="round"/></g>
+        </g>
+        <g transform="translate(336 171) rotate(-17)">
+          <g className="wand-lid"><ellipse rx="22" ry="30"/><path d="M-17 9Q0 22 17 9" fill="none" stroke="#101010" strokeWidth="6" strokeLinecap="round"/></g>
+        </g>
+      </g>
       <g data-throw-arm="">
+        {electricArt && <path className="kds-neck-join" fill="#fdfdfd" d="M180 258H281V345H197L190 335H275V271H178Z"/>}
         <path d="M177 264C166 284 167 313 193 340H280V264Z" fill="#fdfdfd" />
         <path d="M177 264C166 284 167 313 193 340" fill="none" stroke="#090909" strokeWidth="9" />
       </g>
       <g ref={grip} transform={gripTransform(pose)}>
-        <g ref={wand} transform={`rotate(${pose.angle})`}>
+        <g ref={wand} transform={`rotate(${angle ?? pose.angle})`}>
           <path fill="#090909" d={`M-2 -${wandLength}H2L8 -44H11V27Q11 39 0 40Q-11 39 -11 27V-44H-8Z`} />
           <path d="M-13 -43H13V-36H-13ZM-13 14H13V21H-13Z" fill="white" stroke="#090909" strokeWidth="3" strokeLinejoin="round" />
+          {electricArt && <g className="kds-tip" transform="translate(0 -218)" pointerEvents="none">
+            <g className="oms-plasma">
+              <circle r="66" fill="#087fff" opacity=".52" style={{filter:'blur(22px)'}}/>
+              <g className="oms-arcs" fill="#52d6ff">
+                <path d="M-112 29L-64 -13 -68 7 -34 -26 -44 -2 0 -7 -30 15 -25 1 -78 33 -71 14Z M4 -5L48 -35 42 -15 101 -44 64 -6 68 -24 33 2 37 -13Z"/>
+                <path d="M-16 1L-42 -38 -30 -33 -48 -79 -14 -40 -26 -45Z M8 7L24 31 29 22 52 74 22 44 20 51Z"/>
+              </g>
+              <path d="M-22 1L-8 -8 -9 -24 2 -11 19 -17 12 -4 25 5 9 9 3 24 -4 10 -17 13Z" fill="#ecffff"/>
+            </g>
+            <circle r="29" fill="#237cff" opacity=".56" style={{filter:'blur(10px)'}}/>
+            <g className="kds-tip-forks" fill="#49dbff">
+              <path d="M-3 2L-26 -7L-17 -11L-46 -29L-9 -15L-15 -9Z M4 0L23 -16L21 -9L44 -16L15 1L17 -7Z"/>
+              <path d="M0 -4L-5 -26L2 -22L8 -48L8 -13L2 -17Z M2 4L17 17L12 18L24 34L6 16L11 14Z"/>
+            </g>
+            <path fill="#edffff" d="M-3 -6L1 -12L4 -3L10 0L4 4L0 11L-4 4L-9 2Z"/>
+          </g>}
         </g>
       </g>
       <path ref={arm} data-throw-arm="" d={atReady ? readyPose.outline : releasePose.outline} fill="#fdfdfd" stroke="#090909" strokeWidth="9" strokeLinecap="round" />
       <path data-sleeve-fold="" d="M168 291Q178 270 192 259Q195 257 197 260Q198 262 195 265Q182 279 173 296Z" fill="#090909" />
+      {electricArt && <KdsChargeArt/>}
     </svg>
     <img data-mitten="" src={body} alt="" />
   </>
@@ -236,7 +239,19 @@ export function HelperSpell({ active, settled, heldPose, onWandHeld }: {
     </svg>
     {sections.map(label => <i key={label} data-fleck="" aria-hidden="true" />)}
     <nav inert={!ready} aria-label="Portfolio sections">{sections.map(label =>
-      <a href="#helper" key={label} onClick={event => event.preventDefault()}>{label}</a>
+      <a key={label} href={label === 'What I Do' ? `${import.meta.env.BASE_URL}about` : label === 'Projects' ? `${import.meta.env.BASE_URL}projects` : '#helper'}
+        onClick={event => {
+          if (label !== 'What I Do' && label !== 'Projects') {
+            event.preventDefault()
+            return
+          }
+          const pose = heldPose.current
+          if (!pose || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+          event.preventDefault()
+          const link = event.currentTarget
+          if (label === 'Projects') void projectScene(pose, link, link.href, true)
+          else void castBetweenScenes(pose, link, link.href, 'about')
+        }}>{label}</a>
     )}</nav>
   </div>
 }

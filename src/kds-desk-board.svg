@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 940" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <radialGradient id="paper" cx=".49" cy=".47" r=".78"><stop stop-color="#253543"/><stop offset=".48" stop-color="#18232f"/><stop offset="1" stop-color="#101620"/></radialGradient>
+    <pattern id="tone" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(-18)"><circle cx="2" cy="2" r="1.1" fill="#a3cacd" opacity=".24"/></pattern>
+    <pattern id="press" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(38)"><path d="M0 0V7" stroke="#778e9e" opacity=".32" stroke-width="1.5"/></pattern>
+  </defs>
+  <path fill="url(#paper)" d="M0 0h1600v940H0z"/>
+  <g fill="#101721">
+    <path d="M0 0h548C375 19 324 73 206 106c48-22 72-45 79-54C191 105 91 132 0 145Z"/>
+    <path d="M1600 940H968c199-19 271-99 398-126l-69 38c114-45 214-92 303-168Z"/>
+    <path d="M1600 0h-267l92 16-41 12 113 2-34 16 137-12ZM0 940V780l62 59-31-4 107 82 77 23Z"/>
+  </g>
+  <path fill="#2b3948" d="M0 0h345c-93 9-156 32-207 60l48-10C123 84 56 96 0 99ZM1600 887v53h-408c112-20 163-59 263-74l-60 25c85-21 153-52 205-80Z"/>
+  <path fill="url(#press)" d="M0 109C92 99 162 73 231 46c-46 29-116 66-231 84ZM1600 761c-86 77-180 117-272 151 67-14 191-54 272-113Z"/>
+  <path fill="url(#tone)" d="M0 0h246C162 23 76 60 0 69ZM1600 940h-283c128-28 211-69 283-118Z"/>
+  <g fill="none" stroke="#84b7c7" stroke-opacity=".27">
+    <path d="M0 158C86 140 139 131 211 94m-118 43 51-12M1600 744c-48 43-100 75-171 106m112-55-46 31"/>
+    <path d="M0 135l47-11m1503 660 50-36"/>
+  </g>
+</svg>

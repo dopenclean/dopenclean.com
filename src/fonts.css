@@ -15,11 +15,13 @@
 }
 
 :root {
+  --page-background: #fff;
   --font-heading: 'Atkinson Hyperlegible Next Variable', sans-serif;
   --font-body: 'Times New Roman', Times, serif;
 }
 
 body {
+  background-color: var(--page-background);
   font-family: var(--font-body);
 }
 

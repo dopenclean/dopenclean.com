@@ -1,0 +1,124 @@
+.about:not([hidden]) {
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  min-height: 100svh;
+  padding: 5rem clamp(1rem, 5vw, 4rem) 3rem;
+  color: #171822;
+  background: #faf9f7;
+}
+
+.about-back {
+  position: absolute;
+  inset: 0.8rem auto auto 1rem;
+  padding: 0.5rem 1rem;
+  border-radius: 999px;
+  color: #fff;
+  background: #181818;
+  text-decoration: none;
+}
+
+.about-back:focus-visible { outline: 2px solid #1262b5; outline-offset: 3px; }
+
+.manga-spread {
+  display: grid;
+  grid-template-columns: minmax(7rem, 1fr) minmax(0, 2.3fr);
+  gap: 0.5rem;
+  width: min(100%, 40.6rem);
+}
+
+.manga-illustration,
+.manga-copy { border: 2px solid #171822; }
+
+.manga-illustration {
+  position: relative;
+  display: grid;
+  place-items: center;
+  isolation: isolate;
+  background: radial-gradient(circle, #b1aec8 1px, transparent 1.4px) 0 0 / 7px 7px, #eeedf5;
+}
+
+.manga-ghost {
+  position: relative;
+  width: min(84%, 9.8rem);
+  transform-origin: 40% 55%;
+}
+
+.manga-ghost img { display: block; width: 100%; }
+.manga-ghost svg { position: absolute; inset: 0; width: 100%; overflow: visible; }
+.manga-ghost [data-mitten], .manga-ghost g[data-throw-arm] path[fill='none'] { display: none; }
+.manga-ghost > img:first-child {
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%, 0 66.4%, 54% 66.4%, 54% 51.6%, 0 51.6%);
+}
+
+.manga-spark {
+  position: absolute;
+  top: calc(50% + min(29cqi, 4.8rem));
+  left: 9%;
+  width: 1.7rem;
+  aspect-ratio: 1;
+  background: #37ccea;
+  clip-path: polygon(50% 0, 61% 39%, 100% 50%, 61% 61%, 50% 100%, 39% 61%, 0 50%, 39% 39%);
+  visibility: hidden;
+}
+
+.manga-illustration { container-type: inline-size; }
+
+.manga-copy {
+  padding: clamp(1rem, 4.2vw, 3.2rem);
+  background: #fff;
+  transform-origin: left center;
+}
+
+.manga-copy h1 { margin: 0 0 1rem; font-size: clamp(2rem, 5vw, 3.5rem); font-weight: 400; line-height: 1; }
+.manga-copy p { max-width: 38ch; margin: 0; font-size: 1rem; line-height: 1.6; }
+.manga-copy p + p { margin-top: 1em; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .manga-illustration { animation: panel-snap 260ms ease-out both; }
+  .about .manga-ghost { animation: wand-tap 520ms 180ms ease-in-out both; }
+  .manga-spark { animation: tap-spark 210ms 450ms ease-out both; }
+  .manga-copy { animation: page-open 480ms 460ms cubic-bezier(.22, 1, .36, 1) both; }
+}
+
+@keyframes panel-snap {
+  from { clip-path: inset(50% 0); transform: rotate(-3deg); }
+  to { clip-path: inset(0); transform: rotate(0); }
+}
+
+@keyframes wand-tap {
+  0%, 100% { transform: rotate(0); }
+  36% { transform: rotate(9deg); }
+  58% { transform: rotate(-8deg); }
+}
+
+@keyframes tap-spark {
+  0% { visibility: visible; transform: scale(.2); }
+  45% { transform: scale(1.25); }
+  100% { visibility: hidden; transform: scale(0); }
+}
+
+@keyframes page-open {
+  from { clip-path: inset(0 100% 0 0); transform: perspective(900px) rotateY(-24deg); }
+  to { clip-path: inset(0); transform: perspective(900px) rotateY(0); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .about[data-from-helper='true'] :is(.manga-illustration, .manga-ghost, .manga-spark, .manga-copy) {
+    animation: none;
+  }
+
+  .about[data-from-helper='true'] .manga-spread { animation: none; }
+}
+
+[data-preparing-about] { position: fixed; inset: 0; overflow: hidden; visibility: hidden; pointer-events: none; }
+@media (max-width: 36rem) {
+  .manga-spread { grid-template-columns: minmax(0, 1fr); }
+  .manga-ghost { width: 5.6rem; }
+  .manga-spark { top: calc(50% + 2.4rem); left: calc(50% - 4rem); }
+  .manga-copy { transform-origin: top center; }
+  @keyframes page-open {
+    from { clip-path: inset(0 0 100% 0); transform: perspective(900px) rotateX(-24deg); }
+    to { clip-path: inset(0); transform: perspective(900px) rotateX(0); }
+  }
+}

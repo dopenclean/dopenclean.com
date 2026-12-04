@@ -5,6 +5,6 @@ export default defineConfig({
   plugins: [react()],
   appType: 'mpa',
   build: {
-    rolldownOptions: { input: ['index.html', 'helper.html'] },
+    rolldownOptions: { input: ['index.html', 'helper.html', 'about.html', 'projects.html'] },
   },
 })

@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <linearGradient id="wall" x2=".64" y2="1"><stop stop-color="#172636"/><stop offset="1" stop-color="#394e61"/></linearGradient>
+    <radialGradient id="light" cx=".42" cy=".52" r=".64"><stop stop-color="#7395aa" stop-opacity=".53"/><stop offset="1" stop-color="#7395aa" stop-opacity="0"/></radialGradient>
+    <linearGradient id="floor" x2=".19" y2="1"><stop stop-color="#2d4051"/><stop offset=".38" stop-color="#203240"/><stop offset="1" stop-color="#0c1927"/></linearGradient>
+    <linearGradient id="shine" x2="1" y2=".15"><stop stop-color="#9fcaf2" stop-opacity=".02"/><stop offset=".49" stop-color="#9fcaf2" stop-opacity=".27"/><stop offset="1" stop-color="#9fcaf2" stop-opacity=".02"/></linearGradient>
+    <pattern id="ink" width="5" height="5" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r=".85" fill="#7898af" opacity=".35"/></pattern>
+    <g id="rail">
+      <path fill="#0d1b28" d="m0 0 435 112 8 16L0 27z"/>
+      <path fill="#334c61" d="m0 2 435 110-22 2L0 12z"/>
+      <path fill="#72a4ca" d="m92 33 156 38 16 6L92 36z"/>
+    </g>
+    <g id="freight" stroke="#10202d" stroke-width="2" stroke-linejoin="round">
+      <path fill="#324a5a" d="m0 15 104-15 55 15-102 18z"/>
+      <path fill="#1e303d" d="m0 15 57 18v72L0 78z"/>
+      <path fill="#253c4b" d="m57 33 102-18v63l-102 27z"/>
+      <path d="m11 25 36 12v54L11 75zm55 15 83-16v47l-83 21z" fill="none" stroke="#3f5664"/>
+      <path d="m79 38 1 47m7-49 1 47m48-58v48" fill="none"/>
+      <path d="m102 33 19-4v5l-19 4z" fill="#638ba4" stroke="none"/>
+    </g>
+  </defs>
+  <!-- An empty loading bay at night, drawn in perspective around the two choices. -->
+  <path fill="url(#wall)" d="M0 0h1440v900H0z"/>
+  <path fill="url(#light)" d="M0 0h1440v900H0z"/>
+  <path fill="#192a38" d="M0 0h1440v77l-246 132H274L0 119Z"/>
+  <path fill="#2b4153" d="M0 0h1440v15l-255 172H281L0 88z"/>
+  <path fill="#1e3141" d="M248 0h196l104 176h-92zM793 0h77l-68 176h-29z"/>
+  <path fill="#96bccb" opacity=".62" d="m340 30 83 101 13 2-81-101zm634 12-65 87 13-2 66-86z"/>
+  <path fill="#122331" d="m0 92 277 96 916-1 247-156v22l-245 150-916 2L0 112z"/>
+  <path fill="#4d6270" d="m277 205 918-2-10 5-902 3z"/>
+  <path fill="#152634" d="m0 145 185 67v392L0 688zm1440-34-174 93v404l174 85z"/>
+  <path fill="#243949" d="m20 217 128 44v310L20 614zm1400-33-105 51v328l105 44z"/>
+  <path fill="url(#ink)" d="m22 454 124-43v158L22 610zm1275 57 117-23v113l-117-44z"/>
+  <use href="#rail" transform="translate(0 154) scale(.67)"/>
+  <use href="#rail" transform="translate(1440 128) scale(-.63 .71)"/>
+  <path fill="url(#floor)" d="m0 682 287-104 869-2 284 109v215H0z"/>
+  <path fill="#0e202e" d="m0 678 285-105 875-1 280 106v7l-284-105-869 2L0 686z"/>
+  <path fill="url(#shine)" d="m503 582 113-1-187 194-174 56zm332 2 38-2 171 128-80-21z"/>
+  <g fill="none" stroke="#526e82" opacity=".34">
+    <path d="m-98 900 421-319m112 319 178-319m425 319L833 580m619 291-370-291M0 727l1440-3M0 821l1440-4"/>
+  </g>
+  <path fill="#708fa4" opacity=".53" d="m-12 819 314-219 4 1L0 823zm1452-9-293-207 5 1 288 193z"/>
+  <use href="#freight" transform="translate(-41 533) scale(1.48)"/>
+  <use href="#freight" transform="translate(59 553) scale(.96)"/>
+  <use href="#freight" transform="translate(1461 544) scale(-1.32 1.32)"/>
+  <path fill="#57758a" d="m205 587 24-9 3 1-22 10zm987-7 26 7 5 4-29-8z"/>
+</svg>

@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 800" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <radialGradient id="sea" cx="43%" cy="36%" r="83%"><stop stop-color="#2c4259"/><stop offset=".65" stop-color="#1b3044"/><stop offset="1" stop-color="#102335"/></radialGradient>
+    <pattern id="grid" width="68" height="68" patternUnits="userSpaceOnUse"><path d="M68 0H0V68" fill="none" stroke="#98c5dc" stroke-opacity=".095"/><path d="M0 4V0H4" fill="none" stroke="#94c7df" stroke-opacity=".3"/></pattern>
+    <path id="coast" d="M-25 186Q37 179 51 207T107 234L120 258 154 266 165 287Q187 299 186 325L218 362 207 386 234 425 217 441 195 425 177 391 147 382 141 359 113 346 91 315 65 311 40 284-25 261Z M1098-22L1115 16 1104 43 1133 65 1128 84 1149 98 1138 120 1170 139 1180 162 1195 158 1203 133 1224 111 1214 78 1227 58 1206 25 1221-22Z M1282 163L1262 181 1238 188 1226 209 1209 220 1195 250 1180 259 1192 265 1214 254 1220 236 1250 218 1258 196 1287 182Z"/>
+    <path id="route" d="M186 325C350 651 780 743 1064 487S1281 158 1172 137"/>
+  </defs>
+  <path fill="url(#sea)" d="M0 0h1440v800H0z"/>
+  <path fill="url(#grid)" d="M0 0h1440v800H0z"/>
+  <use href="#coast" fill="#617c8e" fill-opacity=".17" stroke="#9ab7c7" stroke-opacity=".22"/>
+  <use href="#route" stroke="#78aff0" stroke-width="1.6" stroke-dasharray="5 8" fill="none" opacity=".37"/>
+  <g fill="#9bcefa" stroke="#385a7a" stroke-width="5"><circle cx="186" cy="325" r="5"/><circle cx="1172" cy="137" r="5"/></g>
+  <g fill="none" stroke="#9ac2df" opacity=".18"><circle cx="186" cy="325" r="16"/><circle cx="1172" cy="137" r="16"/><path d="M1102 666h159m-159 5v-10m40 10v-10m40 10v-10m40 10v-10m39 10v-10"/></g>
+</svg>

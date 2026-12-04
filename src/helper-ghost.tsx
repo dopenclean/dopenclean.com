@@ -70,9 +70,22 @@ export function HelperGhost({
   const effectsRef = useRef<SVGSVGElement>(null)
   const palmRef = useRef<SVGSVGElement>(null)
   const [wandHeld, setWandHeld] = useState(false)
+  const replayFromAbout = history.state?.replaySpell === true && document.querySelector('.scene-transition') !== null
+  const [enteringFromAbout, setEnteringFromAbout] = useState(replayFromAbout)
   const focusOnReveal = useRef(false)
-  const settledVisit = useRef(phase === 'idle')
+  const settledVisit = useRef(phase === 'idle' && !replayFromAbout)
   const { contextSafe } = useGSAP({ scope: rootRef })
+
+  useEffect(() => {
+    if (!enteringFromAbout) return
+    if (history.state?.projectReturn && document.querySelector('.project-transition[data-returning]')) {
+      const landed = () => setEnteringFromAbout(false)
+      window.addEventListener('project-landing-complete', landed, { once: true })
+      return () => window.removeEventListener('project-landing-complete', landed)
+    }
+    const timer = window.setTimeout(() => setEnteringFromAbout(false), 440)
+    return () => window.clearTimeout(timer)
+  }, [enteringFromAbout])
 
   useEffect(() => {
     if (focusTrigger && phase === 'prompt') triggerRef.current?.focus({ preventScroll: true })
@@ -220,7 +233,8 @@ export function HelperGhost({
   }, { scope: rootRef, dependencies: [phase] })
 
   return (
-    <div ref={rootRef} className={styles.helper} data-helper-phase={phase} style={artworkStyles}>
+    <div ref={rootRef} className={styles.helper} data-helper-phase={phase}
+      data-about-arrival={enteringFromAbout && !history.state?.projectReturn} style={artworkStyles}>
       <div className={styles.helperAnchor}>
         <button
           ref={triggerRef}
@@ -236,7 +250,7 @@ export function HelperGhost({
       </div>
       <div className={styles.helperScene} onDragStart={event => event.preventDefault()}>
         <div className={styles.helperSceneLayout}>
-          <div ref={landingRef} className={styles.helperLandingSlot}>
+          <div ref={landingRef} data-helper-landing="" className={styles.helperLandingSlot}>
             <div ref={stageRef} className={styles.helperGhost} aria-hidden={phase !== 'idle'}>
               <div className={styles.ghostBody} data-wand-held={phase === 'idle' && wandHeld}>
                 <div ref={heldPoseRef} className={styles.ghostHeldPose} data-wand-art="" data-reaching="true" data-lowered="true" aria-hidden="true">
@@ -268,7 +282,7 @@ export function HelperGhost({
               </div>
             </div>
           </div>
-          <HelperSpell active={phase === 'idle'} settled={settledVisit.current} heldPose={heldPoseRef} onWandHeld={setWandHeld} />
+          <HelperSpell active={phase === 'idle' && !enteringFromAbout} settled={settledVisit.current} heldPose={heldPoseRef} onWandHeld={setWandHeld} />
         </div>
         <FireEffects effectsRef={effectsRef} />
       </div>

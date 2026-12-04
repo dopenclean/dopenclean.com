@@ -1,6 +1,8 @@
 # Portfolio instructions
 
-- Design future character movement frame by frame with anime-style timing: anticipation, a readable held pose, acceleration, impact, and follow-through. Keep silhouettes and the viewer-left wand grip consistent between poses.
+- Read [DESIGN.md](DESIGN.md) before changing the portfolio's visuals or interactions. After each design addition, revision, or fix, update the current scene description and append a dated entry recording the request, the visible change, what was checked, and what remains for review. Record owner approval only when the owner gives it.
+
+- Design future character movement frame by frame with anime-style timing: anticipation, a readable held pose, acceleration, impact, and follow-through. Keep silhouettes and the wand grip consistent between poses. Helper uses the viewer-left grip. Ghost changes to the viewer-right grip in the airborne wand catch on arrival at Projects.
 
 - Avoid em dashes throughout project-authored content, including website copy, documentation, and code comments. Rephrase with ordinary punctuation.
 - Show each page or reveal only once the assets it needs are ready, including decoded images and loaded fonts.
@@ -8,6 +10,8 @@
 - Use `public/pf.webp` for the profile photo.
 - Keep visited links the same color as unvisited links.
 - On `/helper` and subsequent portfolio routes, use The Last Shuriken for headings and main navigation labels and Bubble Sans for smaller text. Load both local fonts before revealing the route.
+- Projects uses a violet ink cast and a paper stamp album. Keep the masthead plain and draw the sheet into the wand on Back. Keep each project detail on `/projects`. Both All projects and browser Back return a reader to the selected stamp in the album.
+- The final What I Do scene is the manga spread, with Pocket Ghost in the narrow illustration panel and the copy in the wide panel. Stack the panels on phones. The green spell strikes the What I Do lettering. Carry the lettering and Ghost into their positions in the spread, with smoke on impact and landing. On Back, Ghost fires pink lightning into the lens. The cracks spread from the strike, then open around Ghost's landing on Helper as the menu spell replays.
 - The dopenclean section is the opening group containing the profile photo, name, subtitle, and social links.
 - Clicking Helper pulls the label, arrow, and hint into a black dot. The dot spreads to the width of Pocket Ghost. Once the full-size character has risen, the opaque ink squeezes inward to a bead and pinches shut. Pocket Ghost floats in place and blinks every three seconds.
 - When 35% of Pocket Ghost's body has emerged, start drawing a thin, rounded outline around the dopenclean section. Let the hem lift clear of the ink. Ghost opens the viewer-right palm, charges a fireball and throws it upward. Flames consume the profile from the point of impact, trailing smoke. After the profile burns away, wait 0.3 seconds, then fly quickly toward the landing spot and slow down on approach.
