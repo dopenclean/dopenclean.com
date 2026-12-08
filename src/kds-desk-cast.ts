@@ -1,4 +1,4 @@
-import { deskGrip, type drawKdsBody } from './kds-body'
+import { deskGrip, kdsArtMatrix, type drawKdsBody } from './kds-body'
 import { drawKdsBolt } from './kds-discharge'
 import { drawDeskOrb } from './kds-desk-orb'
 import { albumWandAngle, readyPose } from './wand-poses'
@@ -45,7 +45,8 @@ function passDeskWand(actor:ReturnType<typeof drawKdsBody>, elapsed:number, mirr
 
 export function deskCastArt(ctx:CanvasRenderingContext2D, opening:boolean, screen:HTMLElement,
   frozen:HTMLElement, details:HTMLElement, thumb:HTMLImageElement, badge:DOMRect, square:Point,
-  ghost:HTMLElement, guide:HTMLElement, actor:ReturnType<typeof drawKdsBody>, start:Point, size:number, startAngle:number, curtain?:HTMLElement) {
+  ghost:HTMLElement, actor:ReturnType<typeof drawKdsBody>, start:Point, size:number, startAngle:number, curtains?:HTMLElement[]) {
+  const width=innerWidth, height=innerHeight
   const cards = opening ? Array.from(screen.querySelectorAll<HTMLElement>('.oms-card')) : []
   const strikes = cards.map((card, i) => {
     const icon = card.querySelector('svg')!
@@ -56,6 +57,8 @@ export function deskCastArt(ctx:CanvasRenderingContext2D, opening:boolean, scree
   // CSS places the live perch from the gallery layout, including the narrow layout.
   const burstAt = 1780
   const duration = opening ? extraLead+burstAt+800 : 1200
+  if (opening) details.style.opacity='0'
+  const nib=new DOMPoint(0,-218)
   let origin:Point | undefined
   function discharge(age:number, source:Point) {
     for (const {card,target,delay} of strikes) {
@@ -95,9 +98,8 @@ export function deskCastArt(ctx:CanvasRenderingContext2D, opening:boolean, scree
   }
   return {duration, impactAt:extraLead+640, clear() {
     for(const card of cards) for(const prop of ['transform','opacity']) card.style.removeProperty(prop)
-  }, draw(elapsed:number, landingAngle:number) {
+  }, draw(elapsed:number, destination:Point, landingAngle:number) {
     const t=opening?Math.max(0,elapsed-extraLead):elapsed
-    const destination=center(guide.getBoundingClientRect())
     // At the middle drawing the eyes look straight out, the trailing hem catches up,
     // and the wand passes in front of the body.
     const turn=opening
@@ -122,41 +124,56 @@ export function deskCastArt(ctx:CanvasRenderingContext2D, opening:boolean, scree
     const hx=mix(readyPose.x+162*reach-20*wind,deskGrip.x,lift)
     const hy=mix(readyPose.y-85*reach-110*wind,deskGrip.y,lift)
     const backswing=albumWandAngle+136*wind
+    let tip:DOMPoint
     if (opening && elapsed<passEnd) {
       passDeskWand(actor,elapsed,turn<.5,{x:hx,y:hy},backswing)
+      return
     } else {
-      actor.hold({x:mix(hx,256,front), y:mix(hy,350,front)},4*lift+10*wind,lift,front)
+      const hand={x:mix(hx,256,front), y:mix(hy,350,front)}
+      actor.hold(hand,4*lift+10*wind,lift,front)
+      const gripMatrix=kdsArtMatrix(gx,gy,size,roll,1+.15*framing,turn<.5?-1:1)
+        .translateSelf(hand.x,hand.y)
       let aimAngle=backswing
       if (opening && aim>0 && lift<1) {
-        const grip=actor.wand.parentElement as unknown as SVGGElement
-        const aimPoint=new DOMPoint(square.x,square.y).matrixTransform(grip.getScreenCTM()!.inverse())
+        const aimPoint=new DOMPoint(square.x,square.y).matrixTransform(gripMatrix.inverse())
         aimAngle=Math.atan2(aimPoint.x,-aimPoint.y)*180/Math.PI
       }
       const angle=opening?mix(mix(backswing,aimAngle,aim),0,lift):
         mix(mix(-25*wind,112,sweep),albumWandAngle,phase(t,400,710))
-      actor.wand.setAttribute('transform',`rotate(${mix(angle,180,front)})`)
+      const rotation=mix(angle,180,front)
+      actor.wand.setAttribute('transform',`rotate(${rotation})`)
+      tip=nib.matrixTransform(gripMatrix.rotateSelf(rotation))
     }
     ghost.toggleAttribute('data-overhead',lift>.85)
-    if(curtain) {
+    if(curtains) {
       // Cut through the Desk at the wrist snap. The live bay is visible in the opening.
       if(t<310) return
       if(t>=961) {
-        if (!curtain.hidden) ctx.clearRect(0,0,innerWidth,innerHeight)
-        curtain.hidden=true
+        if (!curtains[0].hidden) {
+          ctx.clearRect(0,0,width,height)
+          for (const half of curtains) half.hidden=true
+        }
         return
       }
-      const tip=(!origin || t<505) ? new DOMPoint(0,-218).matrixTransform(actor.wand.getScreenCTM()!) : origin
-      origin ??= tip
-      ctx.clearRect(0,0,innerWidth,innerHeight)
+      if (!origin) {
+        origin=tip
+        const top=tip.x+tip.y*.55, bottom=top-height*.55
+        curtains[0].style.clipPath=`polygon(0 0, ${top+.5}px 0, ${bottom+.5}px 100%, 0 100%)`
+        curtains[1].style.clipPath=`polygon(${top}px 0, 100% 0, 100% 100%, ${bottom}px 100%)`
+      }
+      ctx.clearRect(0,0,width,height)
       const cut=phase(t,310,505), open=phase(t,483,961)
       const seamX=(y:number)=>origin!.x+(origin!.y-y)*.55
-      const width=innerWidth, height=innerHeight
       const span=Math.max(seamX(0),width-seamX(height))+48
       const gap=open*span
       const top=mix(origin.y,-4,cut), bottom=mix(origin.y,height+4,cut)
-      const leftTop=seamX(top)-gap, rightTop=seamX(top)+gap
-      const leftBottom=seamX(bottom)-gap, rightBottom=seamX(bottom)+gap
-      curtain.style.clipPath=`polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0, ${leftTop}px ${top}px, ${leftBottom}px ${bottom}px, ${rightBottom}px ${bottom}px, ${rightTop}px ${top}px, ${leftTop}px ${top}px)`
+      // The clips travel apart. The counter-motion holds every printed label in place.
+      curtains.forEach((half,i)=>{
+        const x=i ? gap : -gap
+        const face=half.firstElementChild as HTMLElement
+        half.style.transform=`translate3d(${x}px,0,0)`
+        face.style.transform=`translate3d(${-x}px,0,0)`
+      })
       if(open<1) {
         for(const side of [-1,1]) {
           const xAt=(y:number)=>seamX(y)+gap*side
@@ -172,8 +189,7 @@ export function deskCastArt(ctx:CanvasRenderingContext2D, opening:boolean, scree
       }
       return
     }
-    const tip=new DOMPoint(0,-218).matrixTransform(actor.wand.getScreenCTM()!)
-    ctx.clearRect(0,0,innerWidth,innerHeight)
+    ctx.clearRect(0,0,width,height)
     const hitAt=640
     frozen.style.opacity=String(1-phase(t,hitAt,935))
     details.style.opacity=String(phase(t,1430,1600))

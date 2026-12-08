@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 72 32" width="72" height="32">
+  <defs>
+    <g id="puff" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M7 24C0 23 1 13 7 12C6 5 15 2 20 7C26 3 33 9 30 15C37 20 30 29 23 26C19 32 10 30 7 24Z" stroke="#40446d" stroke-width="1.5"/>
+      <path d="M4 18Q4 14 9 13C8 7 15 5 20 9C25 5 31 10 28 15Q32 17 30 21Q27 24 23 21Q19 28 13 24Q11 19 7 21Q4 21 4 18Z" fill="currentColor"/>
+      <path d="M9 14Q9 8 15 8M21 10Q24 8 26 10" fill="none" stroke="#efffff" stroke-width="2.1"/>
+      <path d="M23 24Q28 26 30 20" fill="none" stroke="#787dab" stroke-width="1.1"/>
+    </g>
+  </defs>
+  <use href="#puff" fill="#b5b9e7" color="#c8e8f8"/>
+  <use href="#puff" x="36" fill="#a9a3dc" color="#b7ddf4"/>
+</svg>

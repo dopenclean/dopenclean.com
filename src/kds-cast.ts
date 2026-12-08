@@ -1,5 +1,5 @@
 import { effectPixelRatio } from './draw-frames'
-import { drawKdsBody } from './kds-body'
+import { drawKdsBody, kdsArtMatrix } from './kds-body'
 import { drawKdsBolt } from './kds-discharge'
 import { kdsInkEcho } from './project-motion'
 import { albumDust } from './album-dust'
@@ -56,8 +56,9 @@ export function kdsCast(source:HTMLElement,guide:HTMLElement,opening:boolean,
   })
   const canvas=document.createElement('canvas')
   const ratio=effectPixelRatio(2)
-  canvas.width=innerWidth*ratio
-  canvas.height=innerHeight*ratio
+  const width=innerWidth, height=innerHeight
+  canvas.width=width*ratio
+  canvas.height=height*ratio
   const ctx=canvas.getContext('2d')!
   ctx.scale(ratio,ratio)
   layer.append(daylight,album.sheet.clone,split.sheet.clone,...destinations,canvas,ghost)
@@ -74,9 +75,10 @@ export function kdsCast(source:HTMLElement,guide:HTMLElement,opening:boolean,
   Object.assign(ghost.style,{left:'0',top:'0',right:'auto',width:size+'px',height:size+'px',transformOrigin:'center'})
   const art=ghost.querySelector('svg')!
   const actor=drawKdsBody(art)
-  const wand=actor.wand, grip=wand.parentNode as SVGGElement
+  const wand=actor.wand
   function place(x:number,y:number,roll:number,scale=1) {
     ghost.style.transform=`translate(${x-size/2}px,${y-size/2}px) rotate(${roll}deg) scale(${scale})`
+    return kdsArtMatrix(x,y,size,roll,scale,-1)
   }
   function arc(a:Point,b:Point,u:number,height:number) {
     return {x:mix(a.x,b.x,u),y:mix(a.y,b.y,u)-4*u*(1-u)*height}
@@ -86,7 +88,7 @@ export function kdsCast(source:HTMLElement,guide:HTMLElement,opening:boolean,
     const angle=Math.atan2(local.x,-local.y)*180/Math.PI
     return angle + 360*Math.round((465-angle)/360)
   }
-  const tipPoint=()=>new DOMPoint(0,-218).matrixTransform(wand.getScreenCTM()!)
+  const nib=new DOMPoint(0,-218)
   const disperse=opening ? albumDust(album.sheet.clone,album.sheet.rect,start) : undefined
   const revealBay=opening ? bayReveal(daylight,start) : undefined
   const duration=5.45
@@ -94,9 +96,21 @@ export function kdsCast(source:HTMLElement,guide:HTMLElement,opening:boolean,
   const stampContact=firstRelease+.16
   let frame=0,closed=false
   const began=performance.now()
+  const reveals:Animation[]=[]
+  if(!opening) {
+    const x=start.x-album.sheet.rect.left, y=start.y-album.sheet.rect.top
+    const radius=Math.hypot(album.sheet.rect.width,album.sheet.rect.height)
+    const reveal={delay:1360,duration:560,easing:'cubic-bezier(.333333,0,.666667,1)',fill:'both'} as const
+    reveals.push(daylight.animate([{opacity:0},{opacity:1}],reveal),
+      album.sheet.clone.animate([
+        {opacity:0,clipPath:`circle(0px at ${x}px ${y}px)`},
+        {opacity:1,clipPath:`circle(${radius}px at ${x}px ${y}px)`},
+      ],reveal))
+  }
   function cleanup(){
     if(closed)return
     closed=true;cancelAnimationFrame(frame);layer.remove();main.inert=false
+    for(const anim of reveals) anim.cancel()
     main.style.visibility=previousVisibility
     window.removeEventListener('resize',finish)
   }
@@ -108,31 +122,31 @@ export function kdsCast(source:HTMLElement,guide:HTMLElement,opening:boolean,
     const merge=1.02, travelTime=.84
     const age=Math.max(0,t-merge)
     const hook=phase(t,.18,.52), gather=phase(t,.40,merge)
-    const unfold=phase(age,.34,.90)
-    ctx.clearRect(0,0,innerWidth,innerHeight)
-    daylight.style.opacity=String(unfold)
-    album.sheet.clone.style.opacity=String(unfold)
-    album.sheet.clone.style.clipPath=`circle(${unfold*Math.hypot(album.sheet.rect.width,album.sheet.rect.height)}px at ${start.x-album.sheet.rect.left}px ${start.y-album.sheet.rect.top}px)`
+    ctx.clearRect(0,0,width,height)
     split.sheet.clone.style.opacity=String(1-hook)
     ghost.style.setProperty('--kds-power','1')
     const pull=phase(t,.04,.40)
     const anticipation=Math.sin(Math.PI*phase(Math.min(t,merge),.86,1.19))
     const held={x:destination.x-5*anticipation,y:destination.y+size*.06*pull+4*anticipation}
     const raised={x:109,y:111}
+    let tip: Point = intake ?? held
     if(!intake){
-      place(held.x,held.y,6-9*pull)
+      const matrix=place(held.x,held.y,6-9*pull)
       actor.pose(-14*pull,8*pull,0,0,.4*pull)
-      actor.hold({x:mix(readyPose.x,raised.x,pull),y:mix(readyPose.y,raised.y,pull)},12*pull)
-      wand.setAttribute('transform',`rotate(${mix(albumWandAngle-360,-32,pull)})`)
-      if(t>=merge) intake=tipPoint()
+      const hand={x:mix(readyPose.x,raised.x,pull),y:mix(readyPose.y,raised.y,pull)}
+      const angle=mix(albumWandAngle-360,-32,pull)
+      actor.hold(hand,12*pull)
+      wand.setAttribute('transform',`rotate(${angle})`)
+      tip=nib.matrixTransform(matrix.translateSelf(hand.x,hand.y).rotateSelf(angle))
+      if(t>=merge) intake=tip
     }
-    let seal:Point=intake??tipPoint()
+    let seal:Point=intake??tip
     const release=phase(age,travelTime,travelTime+.19)
     if(intake){
       // The stamp pays out a little line before it takes Ghost's weight.
       // Sample its arc again on a delay to carry the shoulder behind the hand.
       const launchPoint=intake
-      const clearance=Math.max(0,innerWidth-Math.max(start.x,launchPoint.x)-size*.48)
+      const clearance=Math.max(0,width-Math.max(start.x,launchPoint.x)-size*.48)
       const lead=Math.min(size*.76,clearance)
       const flight=(u:number)=>{
         const p=arc(launchPoint,start,u,Math.min(size*.72,Math.max(0,launchPoint.y-size*.36)))
@@ -145,29 +159,31 @@ export function kdsCast(source:HTMLElement,guide:HTMLElement,opening:boolean,
       const handTug=phase(age,.064,.22)
       const settle=phase(age,travelTime,travelTime+.39)
       const follow=flight(tow)
-      const crest={x:Math.min(origin.x+size*.065,innerWidth-size*.48),y:origin.y-Math.min(size*.14,Math.max(0,origin.y-size*.52))}
+      const crest={x:Math.min(origin.x+size*.065,width-size*.48),y:origin.y-Math.min(size*.14,Math.max(0,origin.y-size*.52))}
       // Sweep from behind the moving K to above its slot; the K seats at the crest.
       const offsetX=mix(held.x-intake.x,crest.x-start.x,tow)-(size*.26+lead*.58)*Math.sin(Math.PI*tow)
       const offsetY=mix(held.y-intake.y,crest.y-start.y,tow)
       const bank=Math.sin(Math.PI*phase(age,.11,travelTime+.10))
       const drag=Math.sin(Math.PI*phase(age,.18,travelTime+.14))
       const hemSwing=Math.sin(Math.PI*phase(age,travelTime-.08,travelTime+.41))
-      place(mix(follow.x+offsetX,origin.x,settle),mix(follow.y+offsetY,origin.y,settle),
+      const matrix=place(mix(follow.x+offsetX,origin.x,settle),mix(follow.y+offsetY,origin.y,settle),
         mix(-3,6,settle)+34*bank-7*hemSwing,mix(1,albumScale,tow))
       actor.pose(-14*(1-handTug)+95*drag-27*hemSwing,8*(1-handTug)+30*drag,
         10*drag-12*hemSwing,handTug*(1-settle),.40*(1-settle)+.50*bank)
-      const local=new DOMPoint(seal.x,seal.y).matrixTransform(art.getScreenCTM()!.inverse())
+      const local=new DOMPoint(seal.x,seal.y).matrixTransform(matrix.inverse())
       const dx=local.x-188, dy=local.y-292, distance=Math.max(1,Math.hypot(dx,dy))
       const reach=160
-      actor.hold({
+      const hand={
         x:mix(mix(raised.x,188+reach*dx/distance,handTug),readyPose.x,settle),
         y:mix(mix(raised.y,292+reach*dy/distance,handTug),readyPose.y,settle),
-      },12*(1-handTug)+8*bank)
+      }
+      actor.hold(hand,12*(1-handTug)+8*bank)
       const angle=Math.atan2(dx,-dy)*180/Math.PI
       const bearing=angle-360*Math.round((angle+115)/360)
-      wand.setAttribute('transform',`rotate(${mix(mix(-32,bearing,handTug),albumWandAngle-360,settle)})`)
+      const rotation=mix(mix(-32,bearing,handTug),albumWandAngle-360,settle)
+      wand.setAttribute('transform',`rotate(${rotation})`)
+      tip=nib.matrixTransform(matrix.translateSelf(hand.x,hand.y).rotateSelf(rotation))
     }
-    const tip=tipPoint()
     const badgeWidth=Math.min(album.stamp.width,album.stamp.height)
     const growing=.55*phase(age,0,.16)+.45*phase(age,.10,.46)
     const seat=Math.sin(Math.PI*phase(age,travelTime-.035,travelTime+.13))
@@ -214,7 +230,7 @@ export function kdsCast(source:HTMLElement,guide:HTMLElement,opening:boolean,
     const carry=phase(t,1.30,2.82),separation=Math.max(0,Math.min(1,(t-4.21)/.88))
     const fork=1-(1-separation)**3+Math.sin(Math.PI*separation)*.12
     const travel=phase(t,1.56,3.19), drift=phase(t,4.51,5.45)
-    const flank=Math.min(innerWidth*.17,115)
+    const flank=Math.min(width*.17,115)
     const castingSpot={x:destination.x+flank,y:destination.y-5}
     const approach=arc(origin,castingSpot,travel,35)
     // Meet the live hover exactly while its last drawing continues to drift.
@@ -237,7 +253,7 @@ export function kdsCast(source:HTMLElement,guide:HTMLElement,opening:boolean,
     const shake=t>=4.2 ? Math.sin(shockTime*76)*Math.exp(-shockTime*8)*6 : 0
     // Shake the struck mark and paper locally. The caster keeps its own momentum.
     album.sheet.clone.style.translate=`${shake}px ${-shake*.38}px`
-    place(pos.x+size*(.055*load-.085*torso),pos.y+size*(.025*load-.022*torso),
+    const matrix=place(pos.x+size*(.055*load-.085*torso),pos.y+size*(.025*load-.022*torso),
       6+14*load-19*torso-38*bank-22*driftBank,mix(albumScale,1,travel))
     actor.pose(-80*bank-51*driftBank-34*cloth+16*load,
       33*bank+18*driftBank+10*load,9*bank-8*cloth,0,.48*load+.72*torso+.55*bank)
@@ -250,7 +266,7 @@ export function kdsCast(source:HTMLElement,guide:HTMLElement,opening:boolean,
       y:mix(mix(mix(readyPose.y,guard.y,raise),releaseHand.y,drive)+51*Math.sin(Math.PI*drive),readyPose.y,recover)
     }
     actor.hold(hand,14*load+8*torso)
-    const gripMatrix=grip.getScreenCTM()!
+    const gripMatrix=matrix.translateSelf(hand.x,hand.y)
     const aim=aimAt(token,gripMatrix)
     const flick=mix(mix(albumWandAngle,326,raise),aim,wrist)
     const angle=mix(flick,albumWandAngle+360,recover)
@@ -267,13 +283,13 @@ export function kdsCast(source:HTMLElement,guide:HTMLElement,opening:boolean,
       img.style.filter=separation===1?'none':`drop-shadow(0 0 ${night*2}px rgba(113,204,255,${night*.75*(1-separation)}))`
       img.style.opacity=String(i?phase(t,4.20,4.48):1)
     })
-    ctx.clearRect(0,0,innerWidth,innerHeight)
+    ctx.clearRect(0,0,width,height)
     const charge=phase(t,.54,.68)
     ghost.style.setProperty('--kds-power',String(charge))
     disperse?.(ctx,t-stampContact)
     const fracture = (t-stampContact)/.42
     if (fracture>0 && fracture<1) {
-      const slope=Math.min(.91,innerWidth/innerHeight*.84)
+      const slope=Math.min(.91,width/height*.84)
       const span=Math.min(album.sheet.rect.width*.31,115)
       const head=Math.sqrt(fracture)*span
       const tail=fracture*fracture*span
@@ -289,7 +305,7 @@ export function kdsCast(source:HTMLElement,guide:HTMLElement,opening:boolean,
       // Delayed impressions retrace the launch arc and converge on the settled ink.
       ctx.save()
       ctx.beginPath()
-      ctx.rect(0,0,innerWidth,innerHeight)
+      ctx.rect(0,0,width,height)
       ctx.rect(token.x-size*.5,token.y-size*.5,size,size)
       ctx.clip('evenodd')
       for(let i=kdsInkEcho.naturalWidth ? 3 : 0;i>0;i--){
@@ -323,7 +339,7 @@ export function kdsCast(source:HTMLElement,guide:HTMLElement,opening:boolean,
     const strike=phase(t,4.15,4.20)*(1-phase(t,4.36,4.65))
     drawKdsBolt(ctx,tip,token,strike,t,2)
     if(strike>0){
-      const span=Math.min(innerWidth*.24,145)
+      const span=Math.min(width*.24,145)
       const bend=Math.sin(Math.PI*phase(t,4.02,4.37))
       const elbow={x:mix(tip.x,token.x,.54)+span*.22*bend,y:mix(tip.y,token.y,.54)-span*.46*bend}
       drawKdsBolt(ctx,tip,elbow,strike*.75,t,5)
@@ -336,7 +352,7 @@ export function kdsCast(source:HTMLElement,guide:HTMLElement,opening:boolean,
     }
     const shock=phase(t,4.19,4.83)
     if(shock>0 && shock<1){
-      const radius=Math.min(135,innerWidth*.26)*(1-(1-shock)**3)
+      const radius=Math.min(135,width*.26)*(1-(1-shock)**3)
       ctx.save();ctx.translate(token.x,token.y)
       for(let i=0;i<12;i++){
         const angle=i*2.4+.27, reach=radius*(.68+.42*Math.abs(Math.sin(i*8)))

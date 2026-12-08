@@ -1,4 +1,5 @@
 import { KdsChargeArt } from './kds-charge-art'
+import puffArt from './helper-puffs.svg'
 import { useEffect, useId, useRef, useState, type ReactEventHandler, type RefObject } from 'react'
 import { useGSAP } from '@gsap/react'
 import gsap from 'gsap'
@@ -11,6 +12,8 @@ const sections = ['What I Do', 'Projects', 'Experiments', 'Philosophy']
 const trailPuffs = 7
 const puffsPerLink = 5
 const burstPuffs = sections.length * puffsPerLink
+const puffSprite = new Image()
+puffSprite.src = puffArt
 // Opening sprite proportions, measured from the grip on the 512-unit casting canvas.
 const wandLength = 218
 const releasePose = throwFrames[1]
@@ -230,7 +233,7 @@ export function HelperSpell({ active, settled, heldPose, onWandHeld }: {
   return <div ref={root} className={`helperTypography ${styles.spellPanel}`} hidden={!active}>
     <div data-caster="" data-wand-art="" aria-hidden="true">
       <GhostWithWand grip={grip} wand={wand} arm={arm}
-        onLoad={event => { void event.currentTarget.decode().then(() => setAsset('ready'), () => setAsset('failed')) }}
+        onLoad={event => { void Promise.all([event.currentTarget.decode(), puffSprite.decode()]).then(() => setAsset('ready'), () => setAsset('failed')) }}
         onError={() => setAsset('failed')} />
     </div>
     <svg data-orb="" viewBox="0 0 40 40" aria-hidden="true">
@@ -253,14 +256,7 @@ export function HelperSpell({ active, settled, heldPose, onWandHeld }: {
       <path d="M-32 1Q-34-21-12-29M10 30Q29 24 32 8" fill="none" stroke="currentColor" strokeWidth="2"/>
     </svg>
     {Array.from({ length: trailPuffs + burstPuffs }, (_, i) =>
-      <div key={i} data-puff="" aria-hidden="true"><svg viewBox="0 0 36 32" aria-hidden="true" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M7 24C0 23 1 13 7 12C6 5 15 2 20 7C26 3 33 9 30 15C37 20 30 29 23 26C19 32 10 30 7 24Z"
-          fill={i % 3 === 0 ? '#a9a3dc' : '#b5b9e7'} stroke="#40446d" strokeWidth="1.5" />
-        <path d="M4 18Q4 14 9 13C8 7 15 5 20 9C25 5 31 10 28 15Q32 17 30 21Q27 24 23 21Q19 28 13 24Q11 19 7 21Q4 21 4 18Z"
-          fill={i % 3 === 0 ? '#b7ddf4' : '#c8e8f8'} />
-        <path d="M9 14Q9 8 15 8M21 10Q24 8 26 10" fill="none" stroke="#efffff" strokeWidth="2.1" />
-        <path d="M23 24Q28 26 30 20" fill="none" stroke="#787dab" strokeWidth="1.1" />
-      </svg></div>
+      <div key={i} data-puff="" aria-hidden="true" style={{backgroundPositionX:i%3===0?'right':'left'}}/>
     )}
     <svg data-wind="" viewBox="0 0 80 40" aria-hidden="true" fill="none" stroke="currentColor" strokeLinecap="round">
       <path d="M2 24Q20 9 54 14Q76 16 74 9Q72 4 68 8M14 30Q30 20 49 21M28 6Q44 3 57 7" strokeWidth="2"/>

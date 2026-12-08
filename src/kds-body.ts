@@ -2,6 +2,14 @@ import { readyPose } from './wand-poses'
 
 type KdsPoint = { x: number; y: number }
 
+// Map the 512-unit drawing through the same centered transform as the actor.
+// Using the pose itself keeps the ink registered without forcing SVG layout.
+export function kdsArtMatrix(x:number, y:number, size:number, roll:number, scale:number, facing:number) {
+  const unit = size * scale / 512
+  return new DOMMatrix().translateSelf(x,y).rotateSelf(roll)
+    .scaleSelf(facing*unit,unit).translateSelf(-256,-256)
+}
+
 // Traced in the idle drawing's 512-unit space. The crown stays round while
 // progressively lower cloth points travel further and catch up later.
 const silhouette = 'M179 122 C145 148 148 101 181 79 C215 48 275 52 316 77 C374 112 410 185 396 234 Q391 257 374 276 Q351 300 373 345 C387 376 417 410 395 429 Q385 440 363 430 Q346 423 334 439 Q315 459 293 447 Q269 428 250 442 Q224 461 206 441 Q193 419 174 426 Q144 434 141 415 Q139 402 155 387 Q188 353 192 324 Q195 302 177 274 Q132 197 179 122 Z'

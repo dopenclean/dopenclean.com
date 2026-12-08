@@ -1,4 +1,5 @@
 import { flushSync } from 'react-dom'
+import { ghostImage } from './ghost-image'
 import { albumWandAngle, readyPose, restingGrip, throwFrames } from './wand-poses'
 import { foldedAlbum } from './folding-paper'
 import { violetEffects } from './violet-spell'
@@ -17,8 +18,12 @@ export function prepareProjectAssets() {
     const ghost = new Image()
     ghost.src = `${import.meta.env.BASE_URL}helper-cast.webp`
     const flight = new Image()
-    flight.src = `${import.meta.env.BASE_URL}helper-flight.webp`
-    const artwork = [...projectCatalog.map(project=>project.logo), ...ledgerArt, kdsStorm, import.meta.env.BASE_URL+'projects/KDS_Desk.png'].map(src => {
+    const flightArt = ghostImage('flight')
+    flight.sizes = flightArt.sizes
+    flight.srcset = flightArt.srcSet
+    flight.src = flightArt.src
+    const artwork = [...projectCatalog.map(project=>project.logo), ...ledgerArt, kdsStorm,
+      import.meta.env.BASE_URL+'projects/hyper-eater-ripple.webp', import.meta.env.BASE_URL+'projects/KDS_Desk.png'].map(src => {
       const image = new Image()
       image.src = src
       return image.decode()
@@ -52,9 +57,10 @@ export async function projectScene(ghost: HTMLElement, target: HTMLElement, url:
   const animations: Animation[] = []
   const originalVisibility = ghost.style.visibility
   function navigate(replay: boolean) {
+    const needsScrollReset = window.scrollX !== 0 || window.scrollY !== 0
     history.pushState({replaySpell:replay, projectReturn:replay},'',url)
     flushSync(()=>window.dispatchEvent(new CustomEvent('scene-navigation', {detail:{foldingIn:opening}})))
-    window.scrollTo(0,0)
+    if (needsScrollReset) window.scrollTo(0,0)
   }
   function frames(duration: number, draw: (t: number)=>void) {
     return new Promise<void>((resolve,reject)=>{
@@ -174,7 +180,10 @@ export async function projectScene(ghost: HTMLElement, target: HTMLElement, url:
       album=foldedAlbum(paper,overlay)
       const flyingArt = new Image()
       flyingArt.className = 'project-flight-art'
-      flyingArt.src = `${import.meta.env.BASE_URL}helper-flight.webp`
+      const flightImage = ghostImage('flight')
+      flyingArt.sizes = flightImage.sizes
+      flyingArt.srcset = flightImage.srcSet
+      flyingArt.src = flightImage.src
       actor.append(flyingArt)
       const direction = endpoint.left+endpoint.width/2 >= left+width/2 ? 1 : -1
       flyingArt.style.transform = `scaleX(${-direction})`

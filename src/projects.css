@@ -112,15 +112,20 @@
 .project-story header > div > span { display: block; margin-bottom: .4rem; color: var(--ink); font-size: .9rem; }
 .project-story h1 { font-size: clamp(1.35rem,4.6vw,2.45rem); overflow-wrap: anywhere; }
 .project-story h1:focus { outline: none; }
-.project-page:has(.he-ledger) {
-  background: radial-gradient(circle, #80603a21 .65px, transparent .9px) 0 0 / 4px 4px, #eee2cd;
+.project-page[data-gold] {
+  background: #eee2cd url('./gold-paper.png') 0 0 / 32px 32px repeat;
 }
 .project-paper:has(.he-ledger) {
   color: #362a20;
   border-color: #907043;
   box-shadow: 2px 3px 0 #ddc397, 3px 4px 0 #97794e, 5px 6px 0 #e6d2ae, 6px 7px 0 #ac916a;
 }
-.project-desk:has(.he-ledger) { width: min(100%,48rem); }
+.project-page[data-gold] .project-desk { width: min(100%,48rem); }
+.he-paper[inert] {
+  position:absolute; top:0; left:0; height:0; visibility:hidden; overflow:clip; contain:strict;
+  width:min(48rem, calc(100vw - 2.4rem)); font-size:1rem;
+}
+@media (max-width:28rem) { .he-paper[inert] { width:calc(100vw - 1.7rem); } }
 .project-story:has(.he-ledger) > header { border-bottom: 3px double #b6a788; padding-bottom: 1.1rem; }
 .project-story:has(.he-ledger) header small { margin-top: .5rem; }
 .he-ledger { color: #302a22; }
@@ -244,8 +249,7 @@ body:has(.project-transition[data-returning]) [data-helper-landing] > div {
 .he-site:any-link { display: inline-flex; padding: .28rem .54rem; border: 1px solid #c8ac76; border-radius: .25rem; background: #fbf4e4; color: #6f501e; text-decoration: none; white-space: nowrap; }
 .he-site:is(:hover,:focus-visible) { border-color: #92743b; background: #f5e8ca; }
 
-.stamp-filter { position: absolute; pointer-events: none; }
-.stamp-cut[data-rippling] .stamp-logo { filter: url(#gold-refraction); }
+.stamp-cut[data-rippling] .stamp-logo { content:url('/projects/hyper-eater-ripple.webp'); }
 .he-breeze { display: none; }
 @media (prefers-reduced-motion: no-preference) {
   .project-page:not([inert]) .he-breeze {

@@ -1,6 +1,8 @@
 @font-face { font-family:"KDS General Sans"; src:url("/projects/kds-desk/GeneralSans-400.woff2") format("woff2"); font-weight:400; font-display:swap; }
 @font-face { font-family:"KDS General Sans"; src:url("/projects/kds-desk/GeneralSans-500.woff2") format("woff2"); font-weight:500 700; font-display:swap; }
 .project-page:not([hidden]):has(.oms), .kds-departure-desk { background:#14171d; }
+.desk-cut-half,.desk-cut-face { position:absolute; inset:0; will-change:transform; }
+.desk-cut-face { background:#14171d; }
 .project-page:not([hidden]):has(.oms) { padding:4.75rem 1.25rem 2.5rem; }
 .project-desk:has(.oms) { width:min(100%,44rem); }
 .oms.kds-desk-intro { width:100%; margin:0; color:#eceff3; }
@@ -21,6 +23,13 @@
 }
 .oms-perch {
   grid-column:1; grid-row:1 / span 5;
+}
+@supports (position-anchor: --oms-perch) and (left: anchor(center)) {
+  .oms-perch { anchor-name:--oms-perch; }
+  .project-desk:has(.oms) .project-guide {
+    position-anchor:--oms-perch; left:anchor(center); top:calc(anchor(center) + 10px);
+    translate:-50% -50%;
+  }
 }
 .oms-card {
   grid-column:2; appearance:none; min-width:0; min-height:44px; padding:0; border:0;

@@ -40,8 +40,9 @@ export function castGoldTide(source:HTMLElement, guide:HTMLElement, opening:bool
   const ink=document.createElement('canvas')
   ink.className='stitch-ink'
   const dpr=effectPixelRatio(2)
-  ink.width=Math.ceil(innerWidth*dpr)
-  ink.height=Math.ceil(innerHeight*dpr)
+  const viewport={width:innerWidth,height:innerHeight}
+  ink.width=Math.ceil(viewport.width*dpr)
+  ink.height=Math.ceil(viewport.height*dpr)
   const ctx=ink.getContext('2d')!
   ctx.scale(dpr,dpr)
   layer.append(actor,ink)
@@ -95,7 +96,7 @@ export function castGoldTide(source:HTMLElement, guide:HTMLElement, opening:bool
   function draw(now:number) {
     const ms=Math.max(0,now-started)
     const tide=.34+(ms-impact)/waveMs
-    ctx.clearRect(0,0,innerWidth,innerHeight)
+    ctx.clearRect(0,0,viewport.width,viewport.height)
     if (tide>=.57 && !changed) {
       changed=true
       source.removeAttribute('data-rippling')
@@ -139,7 +140,7 @@ export function castGoldTide(source:HTMLElement, guide:HTMLElement, opening:bool
       goldSlash(ctx,launch,bend,hit,ms,release,impact,opening)
       if (ms>=impact && !source.hasAttribute('data-rippling')) source.setAttribute('data-rippling','')
     }
-    goldWater(ctx,hit,tide,rect,opening,entry)
+    goldWater(ctx,hit,tide,rect,opening,viewport,entry)
     if (tide>=1) finish()
     else frame=requestAnimationFrame(draw)
   }

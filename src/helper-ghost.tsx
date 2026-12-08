@@ -5,6 +5,7 @@ import { addFireSequence, FireEffects, FirePalm } from './helper-fire'
 import { ghostArtwork, getInkMotion, inkImpact, inkRiseEase, inkRiseTimeAt } from './helper-rise'
 import styles from './index-header.module.css'
 import { GhostWithWand, HelperSpell } from './helper-spell'
+import { ghostImage } from './ghost-image'
 
 gsap.registerPlugin(useGSAP)
 
@@ -170,8 +171,7 @@ export function HelperGhost({
     const promptParts = [button, arrow, hint]
 
     const animatedElements = [
-      ...promptParts, stage, dot, ghost, profile, frame, palmRef.current,
-      effectsRef.current, flightRef.current,
+      ...promptParts, stage, dot, ghost, profile, frame, flightRef.current,
     ]
     gsap.set(animatedElements, { clearProps: 'all' })
     gsap.set(outline, { attr: { 'stroke-dashoffset': 1 } })
@@ -259,7 +259,7 @@ export function HelperGhost({
                 <div className={styles.ghostArt}>
                   <img
                     ref={ghostRef}
-                    src={`${import.meta.env.BASE_URL}helper-ghost.webp`}
+                    {...ghostImage('ghost')}
                     alt="Pocket Ghost, a smiling little ghost with a wand"
                     width={1254}
                     height={1254}
@@ -268,23 +268,23 @@ export function HelperGhost({
                   <img
                     ref={flightRef}
                     className={styles.ghostFlight}
-                    src={`${import.meta.env.BASE_URL}helper-flight.webp`}
+                    {...ghostImage('flight')}
                     alt=""
                     aria-hidden="true"
                     width={1254}
                     height={1254}
                   />
                   <div className={styles.ghostEyes} hidden={!punchAvailable} aria-hidden="true">
-                    <img ref={punchRef} src={`${import.meta.env.BASE_URL}helper-punch.webp`} alt="" width={1254} height={1254} />
+                    <img ref={punchRef} {...ghostImage('punch')} alt="" width={1254} height={1254} />
                   </div>
                 </div>
-                <FirePalm palmRef={palmRef} />
+                {(phase === 'prompt' || phase === 'summoning') && <FirePalm palmRef={palmRef} />}
               </div>
             </div>
           </div>
           <HelperSpell active={phase === 'idle' && !enteringFromAbout} settled={settledVisit.current} heldPose={heldPoseRef} onWandHeld={setWandHeld} />
         </div>
-        <FireEffects effectsRef={effectsRef} />
+        {(phase === 'prompt' || phase === 'summoning') && <FireEffects effectsRef={effectsRef} />}
       </div>
       <div className={styles.helperHint} aria-hidden={phase !== 'prompt'}>
         <svg ref={arrowRef} className={styles.helperArrow} viewBox="0 0 64 48" aria-hidden="true" focusable="false">

@@ -2,7 +2,7 @@
 
 ## Where to resume
 
-Helper smoke uses browser-animated sprites. The settled menu prepares album art during idle time. Folding strips only carry visible stamp artwork, and KDS moves its badges using transforms.
+Helper smoke puffs share one piece of artwork, and Ghost's flight and punch poses use smaller images on phones. The settled Helper menu prepares the album art. Once the album is idle, it lays out the Hyper Eater sheet so the gold wave can uncover it on cue. Folding strips carry only visible stamp artwork. KDS calculates the moving wand tip from the pose and keeps the electric bolt attached to it. Desk loads each full-size exhibit when the visitor selects its label.
 
 Interactive elements use the portfolio's own touch feedback across all routes. Keyboard navigation retains visible focus.
 
@@ -298,3 +298,9 @@ Checked timed frames at 320 and 1280 px, full pixel coverage on both swaps, bott
 **2026-12-05 | Longer anticipation on both gold casts.** The owner requested a slightly slower wand preparation on entry and return while keeping the flight speed. Added 40 ms to each windup and 25 ms to each held pose. The forward swing takes 74 ms. The slash hits 557 ms after opening and 600 ms after returning.
 
 Checked the held grip, moving swing, impact and settlement at 320 and 1280 px. Confirmed the opaque runoff, browser Back, restored focus, interrupted entry, reduced motion and horizontal fit. The production build passed. At 390 px with 3x pixel density and 4x CPU throttling, first entry peaked at 83 ms in the full run and 50 ms in an isolated run. A 50 ms interval around the first ledger swap recurred in both runs. The 83 ms interval near settlement did not recur. The isolated return and repeat visits peaked at 17 ms. Physical phone playback and owner review of the pause are pending.
+
+**2026-12-08 | Mobile Chrome frame skips.** The owner reported short pauses during taps and transitions on phones. The Helper reveal now animates a shared smoke sprite. Hyper Eater prepares its ledger during album idle time and uses pre-rendered paper and ripple textures. KDS casts calculate the wand tip from the existing pose without asking the browser to measure it after each movement. Desk decodes only the exhibit selected, and the storefront starts its video when the screen opens. The original spell timing and holds are preserved.
+
+Profiled first and repeat trips in both directions on a 390 px touch viewport with 3x pixel density and 4x CPU throttling, from tap through settlement. The live gold entry peaked at 67 ms. In local production traces, laying out the ledger under the wave took about 80 ms and coincided with a 133 ms frame. After idle preparation the first gold entry peaked at 33 ms, its return at 17 ms and repeat trips at about 18 ms. The full route run peaked at 33 ms entering Helper, 67 ms entering the KDS menu and 100 ms on a repeat Desk return. Separate cold Desk checks varied, with a worst observed entry frame of 134 ms, down from 267 ms in the initial local trace. Route setup still occasionally exceeds the 33 ms threshold.
+
+The production build passed. Checked the wand tip against the drawn bolt across 87 samples within one CSS pixel. Confirmed that entering Desk requests none of the five exhibits, that each exhibit opens and returns focus, and that the storefront plays, pauses and returns to the menu. Checked ledger reuse, Back navigation, focus, scrolling and horizontal fit at 320, 768 and 1366 px. Reduced-motion navigation was also checked. Frame times are from emulation. Physical phone playback and owner review remain pending.

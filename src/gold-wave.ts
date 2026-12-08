@@ -90,9 +90,8 @@ function stampRipples(ctx: CanvasRenderingContext2D, stamp: DOMRect, hit: DOMPoi
   ctx.restore()
 }
 
-function inkTide(ctx: CanvasRenderingContext2D,t:number,hit:DOMPoint,dir:number){
+function inkTide(ctx: CanvasRenderingContext2D,t:number,hit:DOMPoint,dir:number,width:number,height:number){
   if(t<=.35 || t>=.99) return
-  const width=innerWidth,height=innerHeight
   const runoff = phase(t, .585, .98)
   const surge = smooth(phase(t,.35,.548))
   const travel=(t-.4)*6
@@ -248,7 +247,7 @@ export function goldSlash(ctx:CanvasRenderingContext2D, launch:DOMPoint, bend:DO
 }
 
 export function goldWater(ctx:CanvasRenderingContext2D,hit:DOMPoint,t:number,
-  stamp:DOMRect, opening:boolean, entry?:DOMPoint){
+  stamp:DOMRect, opening:boolean, viewport:{width:number;height:number}, entry?:DOMPoint){
   if (t<.34) return
   ctx.save();ctx.lineCap='round';ctx.lineJoin='round'
   if(t>.34 && t<.56){
@@ -267,7 +266,7 @@ export function goldWater(ctx:CanvasRenderingContext2D,hit:DOMPoint,t:number,
     ctx.restore()
   }
   stampRipples(ctx,stamp,hit,t)
-  inkTide(ctx,t,hit,opening ? 1 : -1)
+  inkTide(ctx,t,hit,opening ? 1 : -1,viewport.width,viewport.height)
   if(entry && t>.85){
     const u=phase(t,.85,.985)
     ctx.fillStyle=amber;ctx.beginPath()

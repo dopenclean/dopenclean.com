@@ -50,6 +50,9 @@ export function Projects() {
   const pending = useRef(0)
   const ghost = useRef<HTMLDivElement>(null)
   const paper = useRef<HTMLDivElement>(null)
+  const ledger = useRef<HTMLDivElement>(null)
+  const [ledgerPrepared,setLedgerPrepared] = useState(false)
+  const goldOpen = project?.id === 'hyper-eater'
   const galleryScroll = useRef(history.state?.galleryScroll ?? 0)
   const selectedStamp = useRef<string | undefined>(project?.id)
   const finishMove = useRef<(() => void) | undefined>(undefined)
@@ -67,19 +70,38 @@ export function Projects() {
     }
   },[])
 
+  // Shape the ledger's text at its final width while the album is at rest.
+  useEffect(()=>{
+    if (!ready || project || ledgerPrepared) return
+    let timer:number, idle:number | undefined
+    function prepare() {
+      if (document.hidden || document.querySelector('.scene-transition,.stamp-action,.kds-film')) {
+        timer=window.setTimeout(schedule,300)
+      } else setLedgerPrepared(true)
+    }
+    function schedule() {
+      if (window.requestIdleCallback) idle=window.requestIdleCallback(prepare)
+      else timer=window.setTimeout(prepare,150)
+    }
+    schedule()
+    return ()=>{clearTimeout(timer); if (idle!==undefined) window.cancelIdleCallback(idle)}
+  },[ready,project,ledgerPrepared])
+
   function display(next: Project | undefined, nextView: KdsView | null = null) {
     const interrupted = !!finishMove.current
     finishMove.current?.()
     finishMove.current = undefined
     const id = (next || project)?.id ?? selectedStamp.current
     selectedStamp.current = id
-    const findPrint = () => paper.current?.querySelector<HTMLElement>(`[data-print="${id}"]`)
+    const activePaper = () => ledger.current && !ledger.current.inert ? ledger.current : paper.current
+    const findPrint = () => activePaper()?.querySelector<HTMLElement>(`[data-print="${id}"]`)
     const source = findPrint()
     if (project?.id === next?.id) {
       if (next?.id === 'kds-online-shop' && view !== nextView) {
         const change = () => {
+          const needsScrollReset = window.scrollX !== 0 || window.scrollY !== 0
           flushSync(() => setView(nextView))
-          window.scrollTo(0,0)
+          if (needsScrollReset) window.scrollTo(0,0)
         }
         const focus = () => {
           finishMove.current = undefined
@@ -95,19 +117,21 @@ export function Projects() {
         return
       }
       if (interrupted) {
-        const target = next ? paper.current?.querySelector<HTMLElement>('h1') : source?.closest('button')
+        const target = next ? activePaper()?.querySelector<HTMLElement>('h1') : source?.closest('button')
         target?.focus({preventScroll:true})
       }
       return
     }
     if (next) galleryScroll.current = scrollY
     const changeSheet = () => {
+      const targetY = next ? 0 : galleryScroll.current
+      const needsScrollReset = window.scrollX !== 0 || window.scrollY !== targetY
       flushSync(()=>{ selectProject(next); setView(nextView) })
-      window.scrollTo(0,next ? 0 : galleryScroll.current)
+      if (needsScrollReset) window.scrollTo(0,targetY)
       return findPrint()
     }
     const focusSheet = () => {
-      const focus = next ? paper.current?.querySelector<HTMLElement>('h1') : findPrint()?.closest('button')
+      const focus = next ? activePaper()?.querySelector<HTMLElement>('h1') : findPrint()?.closest('button')
       focus?.focus({preventScroll:true})
     }
     if (view || nextView || (!source && id !== 'kds-online-shop') || !ghost.current || matchMedia('(prefers-reduced-motion: reduce)').matches) {
@@ -142,13 +166,7 @@ export function Projects() {
     return ()=>window.removeEventListener('popstate',sync)
   },[project,view])
 
-  return <main className="project-page helperTypography" hidden={!ready}>
-    <svg className="stamp-filter" width="0" height="0" aria-hidden="true">
-      <defs><filter id="gold-refraction" x="-10%" y="-10%" width="120%" height="120%">
-        <feTurbulence type="fractalNoise" baseFrequency=".014 .063" numOctaves="1" seed="8" result="water"/>
-        <feDisplacementMap in="SourceGraphic" in2="water" scale="9" xChannelSelector="R" yChannelSelector="G"/>
-      </filter></defs>
-    </svg>
+  return <main className="project-page helperTypography" hidden={!ready} data-gold={goldOpen || undefined}>
     {ready && project?.id === 'hyper-eater' && <div className="he-breeze" aria-hidden="true">
       <svg viewBox="0 0 200 36"><path d="M3 24C48 26 81 6 121 10S169 21 197 15C165 25 146 14 120 13S51 30 3 24Z"/></svg>
       <svg viewBox="0 0 200 36"><path d="M4 19C58 26 98 5 159 13C105 10 61 29 4 19ZM135 18Q166 14 193 19Q163 17 135 18Z"/></svg>
@@ -179,10 +197,9 @@ export function Projects() {
     {project?.id === 'kds-online-shop' && !view && <BayLightning/>}
     <div className="project-desk">
       <div ref={ghost} className="manga-ghost project-guide" data-wand-art="" data-lowered="true" aria-hidden="true"><GhostWithWand key={view === "desk" ? "overhead" : "ready"} electricArt atReady angle={albumWandAngle}/></div>
-      <div ref={paper} className="project-paper">
+      {!goldOpen && <div ref={paper} className="project-paper">
         {project?.id === 'kds-online-shop' ? <KdsSplit view={view} onSelect={selectBranch}/> : project ? <article className="project-story" key={project.id} style={{'--ink':project.ink} as CSSProperties}>
-          <header><Stamp project={project}/><div><h1 tabIndex={-1}>{project.name}</h1>{project.id==='hyper-eater' && <small className="he-meta"><span>March 2026 to present</span><a className="he-site" href="https://HyperEater.monster" target="_blank" rel="noopener noreferrer">HyperEater.monster ↗</a></small>}</div></header>
-          {project.id==='hyper-eater' && <HyperEaterLedger/>}
+          <header><Stamp project={project}/><div><h1 tabIndex={-1}>{project.name}</h1></div></header>
         </article> : <>
           <header className="project-mast"><h1 className="project-heading">Projects</h1>
           </header>
@@ -194,7 +211,13 @@ export function Projects() {
               display(item)
             }}><Stamp project={item}/></button>)}</div>
         </>}
-      </div>
+      </div>}
+      {(goldOpen || ledgerPrepared) && <div ref={ledger} className="project-paper he-paper" inert={!goldOpen} aria-hidden={goldOpen ? undefined : true}>
+        <article className="project-story" style={{'--ink':projectCatalog[0].ink} as CSSProperties}>
+          <header><Stamp project={projectCatalog[0]}/><div><h1 tabIndex={-1}>{projectCatalog[0].name}</h1><small className="he-meta"><span>March 2026 to present</span><a className="he-site" href="https://HyperEater.monster" target="_blank" rel="noopener noreferrer">HyperEater.monster ↗</a></small></div></header>
+          <HyperEaterLedger/>
+        </article>
+      </div>}
     </div>
   </main>
 }

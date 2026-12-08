@@ -25,19 +25,18 @@ export function Storefront() {
   useEffect(() => {
     const reel = video.current
     const open = () => {
-      if (reel && autoplay && reel.readyState >= 1 && reel.paused) void reel.play().catch(() => {})
+      if (reel && autoplay && reel.paused) void reel.play().catch(() => {})
     }
     reel?.addEventListener('window-open',open)
+    if (!reel?.closest('[data-window-cast]')) open()
     return () => reel?.removeEventListener('window-open',open)
   }, [autoplay])
   return <article className="kds-reading" aria-labelledby="shop-title">
     <div className="shop-screen" data-window-frame>
       {failed ? <img src={poster} alt="The KDS delivery van arriving on a Yangon street"/> :
-        <video ref={video} muted playsInline loop preload="auto" poster={poster}
+        <video ref={video} muted playsInline loop preload="none" poster={poster}
           aria-label="KDS delivery van arrival, cargo flight, and doorstep handoff"
-          src={root + 'wide-delivery.mp4'} onLoadedMetadata={e => {
-            if (autoplay && !e.currentTarget.closest('[data-window-cast]')) void e.currentTarget.play().catch(() => {})
-          }}
+          src={root + 'wide-delivery.mp4'}
           onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} onError={() => setFailed(true)}/>}
         {!failed && <button className="shop-play" aria-label={playing ? 'Pause recording' : 'Play recording'}
           onClick={() => { if (video.current?.paused) void video.current.play().catch(() => {}); else video.current?.pause() }}>

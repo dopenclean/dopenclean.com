@@ -1,5 +1,5 @@
 import { effectPixelRatio } from './draw-frames'
-import { drawKdsBody } from './kds-body'
+import { drawKdsBody, kdsArtMatrix } from './kds-body'
 import { drawKdsBolt } from './kds-discharge'
 import { deskCastArt } from './kds-desk-cast'
 import type { KdsView } from './kds-split'
@@ -29,6 +29,8 @@ export function kdsBranchCast(guide: HTMLElement, opening: boolean, branch: KdsV
   const surface = desk ? '.oms' : '.shop-screen'
   const old = main.querySelector<HTMLElement>(opening ? '.kds-split' : surface)!
   const oldRect = old.getBoundingClientRect()
+  const choice = `[data-kds-choice="${branch}"] img`
+  const departingBadge = opening ? old.querySelector(choice)!.getBoundingClientRect() : null
   const film = document.createElement('div')
   film.className = 'kds-film kds-window-film helperTypography'
   film.setAttribute('aria-hidden','true')
@@ -37,9 +39,9 @@ export function kdsBranchCast(guide: HTMLElement, opening: boolean, branch: KdsV
   sky.className = opening ? 'kds-departure-storm' : desk ? 'kds-departure-desk' : 'kds-departure-map'
   sky.style.inset = '0'
   film.append(sky)
-  const frozen = old.cloneNode(true) as HTMLElement
   // A cloned video has no current frame. Hold the actual displayed frame through the return.
   const video = old.querySelector('video')
+  const frozen = old.cloneNode(!video) as HTMLElement
   if (video) {
     const still = document.createElement('canvas')
     if (video.readyState >= 2) {
@@ -68,16 +70,22 @@ export function kdsBranchCast(guide: HTMLElement, opening: boolean, branch: KdsV
   Object.assign(ghost.style,{top:'0',left:'0',right:'auto',margin:'0',animation:'none',transformOrigin:'center'})
   const canvas = document.createElement('canvas')
   const dpr = effectPixelRatio(2)
-  canvas.width = Math.ceil(innerWidth*dpr); canvas.height = Math.ceil(innerHeight*dpr)
+  const width=innerWidth, height=innerHeight
+  canvas.width = Math.ceil(width*dpr); canvas.height = Math.ceil(height*dpr)
   const ctx = canvas.getContext('2d')!
   ctx.scale(dpr,dpr)
-  let curtain: HTMLDivElement | undefined
+  let curtains: HTMLElement[] | undefined
   if (desk && !opening) {
-    curtain = document.createElement('div')
-    curtain.style.inset = '0'
-    sky.style.position = 'absolute'
-    curtain.append(sky,frozen)
-    film.append(curtain)
+    const face = sky
+    face.classList.add('desk-cut-face')
+    face.append(frozen)
+    curtains = [face,face.cloneNode(true)].map(content => {
+      const half = document.createElement('div')
+      half.className = 'desk-cut-half'
+      half.append(content)
+      film.append(half)
+      return half
+    })
   } else {
     film.append(frozen)
   }
@@ -85,10 +93,9 @@ export function kdsBranchCast(guide: HTMLElement, opening: boolean, branch: KdsV
   main.inert = true
   main.setAttribute('data-window-cast','')
   change()
-  document.body.append(film)
   const actor = drawKdsBody(ghost.querySelector('svg')!)
-  const thumb = (opening ? frozen : main).querySelector<HTMLImageElement>(`[data-kds-choice="${branch}"] img`)!
-  const badge = thumb.getBoundingClientRect()
+  const thumb = (opening ? frozen : main).querySelector<HTMLImageElement>(choice)!
+  const badge = departingBadge ?? thumb.getBoundingClientRect()
   // The two KDS marks have the same square cut into the upper corner.
   const square = {x:badge.left+.807*badge.width, y:badge.top+.296*badge.height}
   const screen = opening ? main.querySelector<HTMLElement>(surface)! : frozen
@@ -96,10 +103,12 @@ export function kdsBranchCast(guide: HTMLElement, opening: boolean, branch: KdsV
   const details = main.querySelector<HTMLElement>(opening ? (desk ? '.oms' : '.shop-details') : '.kds-split')!
   const phone = matchMedia('(max-width:36rem)').matches
   const street = {x: phone ? .51 : .53, y: phone ? .43 : .55}
-  const deskArt = desk ? deskCastArt(ctx, opening, screen, frozen, details, thumb, badge, square, ghost, guide, actor, start, size, startAngle, curtain) : null
+  const deskArt = desk ? deskCastArt(ctx, opening, screen, frozen, details, thumb, badge, square, ghost, actor, start, size, startAngle, curtains) : null
   const capturePoint = center(bounds)
   let caughtAt: Point | undefined
+  // All geometry comes from the two live pages. Insert the film after those reads.
   guide.style.visibility = 'hidden'
+  document.body.append(film)
   let frame = 0, closed = false, started = false
   const began = performance.now()
   function finish() {
@@ -133,10 +142,13 @@ export function kdsBranchCast(guide: HTMLElement, opening: boolean, branch: KdsV
     ctx.restore()
   }
   function tick(now: number) {
+    // Sample the live hover before writing either the film or the character.
+    const end=center(guide.getBoundingClientRect())
+    const landingAngle=hoverAngle(guide)
     if (deskArt) {
       const elapsed = now-began
       if (opening) sky.style.opacity = String(1-beat(elapsed,deskArt.impactAt,deskArt.impactAt+755))
-      deskArt.draw(elapsed,hoverAngle(guide))
+      deskArt.draw(elapsed,end,landingAngle)
       if (elapsed >= deskArt.duration) finish()
       else frame=requestAnimationFrame(tick)
       return
@@ -147,23 +159,23 @@ export function kdsBranchCast(guide: HTMLElement, opening: boolean, branch: KdsV
     const turn=load*(1-flick), drive=flick*(1-settle)
     // The live guide is already hovering behind the film. Match its position,
     // angle and velocity as the flight arc eases into the final frames.
-    const end=center(guide.getBoundingClientRect())
-    const roll=mix(startAngle,hoverAngle(guide),move)+12*turn-14*drive-8*Math.sin(move*Math.PI)
+    const roll=mix(startAngle,landingAngle,move)+12*turn-14*drive-8*Math.sin(move*Math.PI)
     const gx=mix(start.x,end.x,move)+5*turn-4*drive
     const gy=mix(start.y,end.y,move)-18*Math.sin(move*Math.PI)+3*turn
     ghost.style.transform='translate('+(gx-size/2)+'px,'+(gy-size/2)+'px) rotate('+roll+'deg)'
     actor.pose(-30*Math.sin(move*Math.PI)-13*drive,10*drive+9*turn,7*drive, .34*beat(t,0,135)*(1-settle),.6*drive+.22*turn)
-    actor.hold({x:readyPose.x-37*turn+126*drive,y:readyPose.y-139*turn-19*drive},16*turn+6*drive)
+    const hand={x:readyPose.x-37*turn+126*drive,y:readyPose.y-139*turn-19*drive}
+    actor.hold(hand,16*turn+6*drive)
     const target = opening ? square : capturePoint
-    const grip=actor.wand.parentNode as SVGGElement
-    const aimPt=new DOMPoint(target.x,target.y).matrixTransform(grip.getScreenCTM()!.inverse())
+    const gripMatrix=kdsArtMatrix(gx,gy,size,roll,1,-1).translateSelf(hand.x,hand.y)
+    const aimPt=new DOMPoint(target.x,target.y).matrixTransform(gripMatrix.inverse())
     const angle=Math.atan2(aimPt.x,-aimPt.y)*180/Math.PI
     const aim=angle+360*Math.round((360-angle)/360)
     const wandAngle=mix(mix(mix(albumWandAngle,318,load),aim,flick),albumWandAngle+360,settle)
     actor.wand.setAttribute('transform','rotate('+wandAngle+')')
-    const tip=new DOMPoint(0,-218).matrixTransform(actor.wand.getScreenCTM()!)
+    const tip=new DOMPoint(0,-218).matrixTransform(gripMatrix.rotateSelf(wandAngle))
     const hit=beat(t,400,500), unfold=1-(1-beat(t,516,935))**2
-    ctx.clearRect(0,0,innerWidth,innerHeight)
+    ctx.clearRect(0,0,width,height)
     sky.style.opacity = String(1-beat(t,500,opening ? 720 : 915))
     if (opening) {
       const dx=square.x-(bounds.left+bounds.width*street.x), dy=square.y-(bounds.top+bounds.height*street.y)

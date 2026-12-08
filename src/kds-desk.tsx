@@ -24,9 +24,7 @@ const exhibits = [
 ]
 
 export function prepareDesk() {
-  const files = exhibits.map(({file}) => asset(file))
   return Promise.allSettled([
-    ...files.map(file => { const image = new Image(); image.src = file; return image.decode() }),
     document.fonts.load('400 1em "KDS General Sans"'), document.fonts.load('500 1em "KDS General Sans"'),
   ])
 }
@@ -38,8 +36,10 @@ export function KdsDesk() {
   const photo = useRef<HTMLElement>(null)
   const trigger = useRef<HTMLButtonElement | null>(null)
   const closing = useRef(false)
+  const pendingExhibit = useRef(0)
   const opening = useRef<Animation | null>(null)
   const [selected, select] = useState<typeof exhibits[number] | null>(null)
+  const [imageError, setImageError] = useState('')
   useLayoutEffect(() => {
     const desk = scene.current!.closest<HTMLElement>('.project-desk')!
     const guide = desk.querySelector<HTMLElement>('.project-guide')!
@@ -51,15 +51,20 @@ export function KdsDesk() {
       if (!perch.current) return
       const origin = desk.getBoundingClientRect()
       const slot = perch.current.getBoundingClientRect()
-      desk.style.setProperty('--oms-left', (slot.left-origin.left+(slot.width-guide.offsetWidth)/2)+'px')
+      const left = slot.left-origin.left+(slot.width-guide.offsetWidth)/2
       // Allow for the wand glow above the character's square artwork.
-      desk.style.setProperty('--oms-top', (slot.top-origin.top+(slot.height-guide.offsetHeight)/2+10)+'px')
+      const top = slot.top-origin.top+(slot.height-guide.offsetHeight)/2+10
+      desk.style.setProperty('--oms-left', left+'px')
+      desk.style.setProperty('--oms-top', top+'px')
     }
-    position()
-    const observer = new ResizeObserver(position)
-    observer.observe(desk)
-    observer.observe(perch.current!)
-    return () => { observer.disconnect(); guide.removeAttribute('data-action-body') }
+    let observer: ResizeObserver | undefined
+    if (!CSS.supports('(position-anchor: --oms-perch) and (left: anchor(center))')) {
+      position()
+      observer = new ResizeObserver(position)
+      observer.observe(desk)
+      observer.observe(perch.current!)
+    }
+    return () => { pendingExhibit.current++; observer?.disconnect(); guide.removeAttribute('data-action-body') }
   }, [])
   useLayoutEffect(() => {
     if (!selected) return
@@ -87,6 +92,20 @@ export function KdsDesk() {
       trigger.current?.focus({preventScroll:true})
     }
   }, [selected])
+  async function openExhibit(exhibit: typeof exhibits[number], button: HTMLButtonElement) {
+    const request = ++pendingExhibit.current
+    const image = new Image()
+    image.src = asset(exhibit.file)
+    setImageError('')
+    try {
+      await image.decode()
+      if (request !== pendingExhibit.current || !button.isConnected) return
+      trigger.current = button
+      select(exhibit)
+    } catch {
+      if (request === pendingExhibit.current) setImageError('Image could not load. Select it again to retry.')
+    }
+  }
   function dismiss() {
     if (closing.current) return
     closing.current = true
@@ -105,10 +124,11 @@ export function KdsDesk() {
     <section className="oms-gallery" aria-label="KDS Desk dashboards">
       <div ref={perch} className="oms-perch" aria-hidden="true"/>
       {exhibits.map(exhibit => <button type="button" className={'oms-card oms-'+exhibit.id} key={exhibit.id}
-        onClick={event=>{trigger.current=event.currentTarget; select(exhibit)}}>
+        onClick={event=>void openExhibit(exhibit,event.currentTarget)}>
           <span className="oms-label"><exhibit.icon aria-hidden="true"/>{exhibit.title}<b aria-hidden="true">&#8599;</b></span>
         </button>)}
     </section>
+    {imageError && <p role="status">{imageError}</p>}
     {selected && <dialog ref={dialog} className="oms-focus" aria-label={selected.title}
       onCancel={event=>{event.preventDefault(); dismiss()}} onClick={event=>{if(event.target===dialog.current) dismiss()}}>
       <figure ref={photo} className="oms-frame" data-exhibit={selected.id}>
