@@ -53,11 +53,37 @@ const overheadDrawing = clothPath('M166 96 Q171 86 181 79 ' +
   'Q183 354 185 335 C186 319 177 310 166 302 C135 276 120 226 126 176 Q128 154 132 137 C118 127 122 106 133 96 Q150 83 166 96 Z')
 
 // Corresponding points around the crown and hem keep their volume through the front cel.
-function turnContour(outline: SVGPathElement) {
-  outline.setAttribute('d',silhouette)
-  const count = 160
-  const length = outline.getTotalLength()
-  const points = Array.from({length:count}, (_,i) => outline.getPointAtLength(i*length/count))
+function makeTurnContour() {
+  // Flatten the ink curves once. Repeated SVG getPointAtLength calls walk the
+  // whole path and used to block the first frame of the turn on phones.
+  const trace: { x: number; y: number; distance: number }[] = []
+  for (const match of silhouette.matchAll(/([MCQ])([\d\s.-]+)/g)) {
+    const values = match[2].trim().split(/\s+/).map(Number)
+    if (match[1] === 'M') {
+      trace.push({x:values[0], y:values[1], distance:0})
+      continue
+    }
+    const start = trace[trace.length-1]
+    for (let step=1; step<=20; step++) {
+      const t=step/20, u=1-t
+      const coord = (axis:number) => {
+        const from=axis===0 ? start.x : start.y
+        if (match[1]==='Q') return u*u*from + 2*u*t*values[axis] + t*t*values[axis+2]
+        return u*u*u*from + 3*u*u*t*values[axis] + 3*u*t*t*values[axis+2] + t*t*t*values[axis+4]
+      }
+      const x=coord(0), y=coord(1), last=trace[trace.length-1]
+      trace.push({x,y,distance:last.distance+Math.hypot(x-last.x,y-last.y)})
+    }
+  }
+  const count=160, length=trace[trace.length-1].distance
+  let cursor=1
+  const points=Array.from({length:count},(_,i)=>{
+    const distance=i*length/count
+    while (trace[cursor].distance<distance) cursor++
+    const a=trace[cursor-1], b=trace[cursor]
+    const t=(distance-a.distance)/(b.distance-a.distance)
+    return {x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t}
+  })
   const crown = points.reduce((best,p,i) => p.y < points[best].y ? i : best,0)
   return (front:number) => points.map((p,i) => {
     const other = points[(2*crown-i+2*count)%count]
@@ -67,6 +93,8 @@ function turnContour(outline: SVGPathElement) {
     return (i?'L':'M')+x.toFixed(1)+' '+y.toFixed(1)
   }).join('')+'Z'
 }
+
+const turnContour = makeTurnContour()
 
 export function drawKdsBody(art: SVGSVGElement) {
   const group = document.createElementNS('http://www.w3.org/2000/svg', 'g')
@@ -82,14 +110,14 @@ export function drawKdsBody(art: SVGSVGElement) {
   const grip = art.querySelector<SVGGElement>(':scope > g[transform]')!
   const wand = grip.querySelector<SVGGElement>('g')!
   art.parentElement!.setAttribute('data-action-body', '')
-  let contour: ReturnType<typeof turnContour> | undefined
+  let turning = false
   const cloth: [number,number,number] = [0,0,0]
   let sleeveCel: SVGGElement | undefined
   return {
     wand,
     turn(front:number) {
-      if (!contour) contour = turnContour(outline)
-      outline.setAttribute('d',contour(front))
+      turning = true
+      outline.setAttribute('d',turnContour(front))
       // The eyes lead the shoulders. The far mitten travels across the belly a beat later.
       const eyesFront = Math.sin(front*Math.PI/2)
       eyes.setAttribute('transform',`translate(${-39.5*eyesFront} 0) rotate(${9.8*eyesFront} 295 178)`)
@@ -100,7 +128,8 @@ export function drawKdsBody(art: SVGSVGElement) {
     },
     pose(drag: number, lift: number, ripple: number, look: number, brace: number) {
       cloth[0]=drag; cloth[1]=lift; cloth[2]=ripple
-      if (contour) {
+      if (turning) {
+        turning = false
         cheeks.removeAttribute('opacity')
         folds.removeAttribute('opacity')
         freeHand.removeAttribute('transform')

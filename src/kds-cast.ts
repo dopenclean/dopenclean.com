@@ -26,11 +26,11 @@ export function kdsCast(source:HTMLElement,guide:HTMLElement,opening:boolean,
   const main=guide.closest('main')!
   const paper=guide.parentElement!.querySelector<HTMLElement>('.project-paper')!
   const captureAlbum=()=>({
-    sheet:snapshot(paper), ghost:snapshot(guide),
+    sheet:snapshot(paper), ghost:snapshot(guide), guideWidth:guide.offsetWidth,
     stamp:paper.querySelector<HTMLElement>('.stamp-kds-online-shop .stamp-logo')!.getBoundingClientRect(),
   })
   const captureSplit=()=>({
-    sheet:snapshot(paper),ghost:guide.getBoundingClientRect(),
+    sheet:snapshot(paper),ghost:guide.getBoundingClientRect(),guideWidth:guide.offsetWidth,
     logos:Array.from(paper.querySelectorAll<HTMLImageElement>('.kds-pair img'),img=>({rect:img.getBoundingClientRect(),src:img.src})),
   })
   const albumBefore=opening ? captureAlbum() : undefined
@@ -69,13 +69,14 @@ export function kdsCast(source:HTMLElement,guide:HTMLElement,opening:boolean,
   const origin=midpoint(album.ghost.rect), destination=midpoint(split.ghost)
   // DOMRects include the idle tilt. Use the original artwork dimensions and
   // place its centre on the flight arc so the first and last frames register.
-  const size=guide.offsetWidth
+  const size=split.guideWidth
+  const albumScale=album.guideWidth/size
   Object.assign(ghost.style,{left:'0',top:'0',right:'auto',width:size+'px',height:size+'px',transformOrigin:'center'})
   const art=ghost.querySelector('svg')!
   const actor=drawKdsBody(art)
   const wand=actor.wand, grip=wand.parentNode as SVGGElement
-  function place(x:number,y:number,roll:number) {
-    ghost.style.transform=`translate(${x-size/2}px,${y-size/2}px) rotate(${roll}deg)`
+  function place(x:number,y:number,roll:number,scale=1) {
+    ghost.style.transform=`translate(${x-size/2}px,${y-size/2}px) rotate(${roll}deg) scale(${scale})`
   }
   function arc(a:Point,b:Point,u:number,height:number) {
     return {x:mix(a.x,b.x,u),y:mix(a.y,b.y,u)-4*u*(1-u)*height}
@@ -152,7 +153,7 @@ export function kdsCast(source:HTMLElement,guide:HTMLElement,opening:boolean,
       const drag=Math.sin(Math.PI*phase(age,.18,travelTime+.14))
       const hemSwing=Math.sin(Math.PI*phase(age,travelTime-.08,travelTime+.41))
       place(mix(follow.x+offsetX,origin.x,settle),mix(follow.y+offsetY,origin.y,settle),
-        mix(-3,6,settle)+34*bank-7*hemSwing)
+        mix(-3,6,settle)+34*bank-7*hemSwing,mix(1,albumScale,tow))
       actor.pose(-14*(1-handTug)+95*drag-27*hemSwing,8*(1-handTug)+30*drag,
         10*drag-12*hemSwing,handTug*(1-settle),.40*(1-settle)+.50*bank)
       const local=new DOMPoint(seal.x,seal.y).matrixTransform(art.getScreenCTM()!.inverse())
@@ -237,7 +238,7 @@ export function kdsCast(source:HTMLElement,guide:HTMLElement,opening:boolean,
     // Shake the struck mark and paper locally. The caster keeps its own momentum.
     album.sheet.clone.style.translate=`${shake}px ${-shake*.38}px`
     place(pos.x+size*(.055*load-.085*torso),pos.y+size*(.025*load-.022*torso),
-      6+14*load-19*torso-38*bank-22*driftBank)
+      6+14*load-19*torso-38*bank-22*driftBank,mix(albumScale,1,travel))
     actor.pose(-80*bank-51*driftBank-34*cloth+16*load,
       33*bank+18*driftBank+10*load,9*bank-8*cloth,0,.48*load+.72*torso+.55*bank)
     // Carry the hand back outside the cheek. The elbow sweeps under the chin,

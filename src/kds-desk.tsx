@@ -2,7 +2,6 @@ import { useLayoutEffect, useRef, useState } from 'react'
 import { FiColumns, FiFileText, FiGrid, FiList, FiUsers } from 'react-icons/fi'
 import { deskGrip, drawKdsBody } from './kds-body'
 
-import board from './kds-desk-board.svg?no-inline'
 import './kds-desk.css'
 
 const asset = (file: string) => import.meta.env.BASE_URL + 'projects/kds-desk/' + file + '.webp'
@@ -25,7 +24,7 @@ const exhibits = [
 ]
 
 export function prepareDesk() {
-  const files = [board,...exhibits.map(({file}) => asset(file))]
+  const files = exhibits.map(({file}) => asset(file))
   return Promise.allSettled([
     ...files.map(file => { const image = new Image(); image.src = file; return image.decode() }),
     document.fonts.load('400 1em "KDS General Sans"'), document.fonts.load('500 1em "KDS General Sans"'),
@@ -39,6 +38,7 @@ export function KdsDesk() {
   const photo = useRef<HTMLElement>(null)
   const trigger = useRef<HTMLButtonElement | null>(null)
   const closing = useRef(false)
+  const opening = useRef<Animation | null>(null)
   const [selected, select] = useState<typeof exhibits[number] | null>(null)
   useLayoutEffect(() => {
     const desk = scene.current!.closest<HTMLElement>('.project-desk')!
@@ -51,8 +51,9 @@ export function KdsDesk() {
       if (!perch.current) return
       const origin = desk.getBoundingClientRect()
       const slot = perch.current.getBoundingClientRect()
-      desk.style.setProperty('--oms-x', (slot.left-origin.left+slot.width/2)+'px')
-      desk.style.setProperty('--oms-y', (slot.top-origin.top+slot.height*.62-16)+'px')
+      desk.style.setProperty('--oms-left', (slot.left-origin.left+(slot.width-guide.offsetWidth)/2)+'px')
+      // Allow for the wand glow above the character's square artwork.
+      desk.style.setProperty('--oms-top', (slot.top-origin.top+(slot.height-guide.offsetHeight)/2+10)+'px')
     }
     position()
     const observer = new ResizeObserver(position)
@@ -60,23 +61,26 @@ export function KdsDesk() {
     observer.observe(perch.current!)
     return () => { observer.disconnect(); guide.removeAttribute('data-action-body') }
   }, [])
-  function moveImage(reverse: boolean) {
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return
-    const a = trigger.current!.getBoundingClientRect()
-    const b = photo.current!.getBoundingClientRect()
-    const x = a.left + a.width/2 - b.left - b.width/2
-    const y = a.top + a.height/2 - b.top - b.height/2
-    return photo.current!.animate([{transform:`translate(${x}px,${y}px) scale(${Math.min(a.width/b.width,a.height/b.height)})`},{transform:'none'}],
-      {duration:reverse?215:335, easing:'cubic-bezier(.2,.75,.22,1)', direction:reverse?'reverse':'normal', fill:'both'})
-  }
   useLayoutEffect(() => {
     if (!selected) return
     const node = dialog.current!
     node.showModal()
     const previous = document.body.style.overflow
     document.body.style.overflow = 'hidden'
-    moveImage(false)
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      const row = trigger.current!.getBoundingClientRect()
+      const frame = photo.current!.getBoundingClientRect()
+      const x = row.left + (row.width-frame.width)/2 - frame.left
+      const y = row.top + (row.height-frame.height)/2 - frame.top
+      const scale = Math.min(.85, row.width/frame.width, row.height/frame.height)
+      opening.current = photo.current!.animate([
+        { transform:`translate(${x}px,${y}px) scale(${scale})`, opacity:0 },
+        { transform:'translate(0px,0px) scale(1)', opacity:1 },
+      ], {duration:620, easing:'cubic-bezier(.42,.02,.19,1)', fill:'both'})
+    }
     return () => {
+      opening.current?.cancel()
+      opening.current = null
       node.close()
       document.body.style.overflow = previous
       closing.current = false
@@ -86,9 +90,12 @@ export function KdsDesk() {
   function dismiss() {
     if (closing.current) return
     closing.current = true
-    const motion = moveImage(true)
-    if (motion) motion.onfinish = () => select(null)
-    else select(null)
+    const motion = opening.current
+    if (!motion || !motion.currentTime) { select(null); return }
+    dialog.current!.dataset.closing = ''
+    motion.onfinish = () => select(null)
+    motion.updatePlaybackRate(-1.18)
+    motion.play()
   }
   return <article ref={scene} className="kds-desk-intro oms">
     <header className="oms-header">

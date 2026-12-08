@@ -7,6 +7,8 @@
 - Avoid em dashes throughout project-authored content, including website copy, documentation, and code comments. Rephrase with ordinary punctuation.
 - Show each page or reveal only once the assets it needs are ready, including decoded images and loaded fonts.
 - Make every page and interaction responsive on mobile, tablet, and desktop. Verify narrow mobile widths and prevent horizontal page overflow.
+- Target smooth 60 fps on phones (about 16.7 ms per frame). Profile new or revised animations in the production build from the tap through the settled pose, in both directions. Check first use and repeat visits on a phone or a high-density touch viewport with CPU throttling. Record the worst frame interval and investigate recurring gaps over 33 ms, including route setup and cleanup. Identify emulated measurements in the handoff.
+- Keep the expressive poses, spell timing and follow-through on phones. Prepare artwork and path geometry before playback, batch layout reads, and animate transforms or opacity where possible. Reduce repeated painting and decorative rendering cost first.
 - Use `public/pf.webp` for the profile photo.
 - Keep visited links the same color as unvisited links.
 - On `/helper` and subsequent portfolio routes, use The Last Shuriken for headings and main navigation labels and Bubble Sans for smaller text. Load both local fonts before revealing the route.

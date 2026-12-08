@@ -6,6 +6,7 @@ import { projectCatalog, type Project } from './project-catalog'
 import { prepareProjectAssets, projectAssetsReady, projectScene } from './project-motion'
 import { albumWandAngle } from './wand-poses'
 import { stitchStamp } from './stamp-stitch'
+import { castGoldTide } from './gold-cast'
 import { HyperEaterLedger } from './hyper-eater'
 import { KdsSplit, type KdsView } from './kds-split'
 import { BayLightning } from './kds-window-light'
@@ -114,7 +115,7 @@ export function Projects() {
       focusSheet()
       return
     }
-    const animate = id === 'kds-online-shop' ? kdsCast : stitchStamp
+    const animate = id === 'kds-online-shop' ? kdsCast : id === 'hyper-eater' ? castGoldTide : stitchStamp
     finishMove.current = animate(source ?? paper.current!,ghost.current,!!next,changeSheet,()=>{
       finishMove.current=undefined
       focusSheet()

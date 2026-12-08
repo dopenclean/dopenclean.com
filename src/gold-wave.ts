@@ -3,9 +3,9 @@ const phase = (v: number, a: number, b: number) => clamp((v-a)/(b-a))
 const smooth = (v: number) => v*v*(3-2*v)
 const tau = Math.PI*2
 const amber = '#be841d', deep = '#71471b', sun = '#ffe498', white = '#fff7d8'
-const shark = new Path2D('M21 -2Q14 -9 3 -8Q-3 -18 -8 -16L-6 -7Q-15 -6 -20 -2L-29 -10L-26 -1L-30 7L-19 3Q-10 9 0 6L-4 13Q3 11 7 5Q16 3 21 -2Z')
+const lip = new Path2D('M-74 10Q-29 7 -6 -22Q13 -48 34 -33Q44 -24 34 -16Q36 -32 23 -29Q12 -27 8 -12Q2 4 -22 11Z')
 
-function nibLight(ctx: CanvasRenderingContext2D, p: DOMPoint, power: number, clock: number) {
+export function nibLight(ctx: CanvasRenderingContext2D, p: DOMPoint, power: number, clock: number) {
   if(power<=0) return
   ctx.save()
   ctx.translate(p.x,p.y)
@@ -23,20 +23,27 @@ function nibLight(ctx: CanvasRenderingContext2D, p: DOMPoint, power: number, clo
   const orbit = (lane: number, front: boolean) => {
     const radius = 16 + lane * 5
     const offset = spin + lane * 2.3
-    for (let k = 0; k < 52; k++) {
-      const angle = offset + k / 52 * tau
-      if ((Math.sin(angle) > 0) !== front) continue
-      const taper = Math.sin(Math.PI * k / 52)
-      const next = angle + tau / 52
-      const x = radius * Math.cos(angle)
-      const y = radius * .47 * Math.sin(angle) + lane * 4 - 2
-      ctx.beginPath()
-      ctx.moveTo(x, y)
-      ctx.lineTo(radius * Math.cos(next), radius * .47 * Math.sin(next) + lane * 4 - 2)
-      ctx.lineWidth = (.45 + 3.2 * taper ** 2) * (front ? 1 : .76)
-      ctx.strokeStyle = front ? (k > 27 && k < 40 ? white : sun) : amber
-      ctx.stroke()
+    // Draw a tapered strip at each depth in a single fill. Its cut and
+    // highlight travel with the current around the luminous centre.
+    const start=front ? 0 : Math.PI
+    ctx.beginPath()
+    for (const side of [-1,1]) {
+      for (let i=0; i<=18; i++) {
+        const step=side<0 ? i/18 : 1-i/18
+        const a=start+step*Math.PI
+        const thickness=.35+2.2*(.5-.5*Math.cos(a-offset))
+        const cos=Math.cos(a), sin=Math.sin(a)
+        const x=(radius+side*thickness)*cos
+        const y=(radius*.47+side*thickness)*sin+lane*4-2
+        if (side<0 && i===0) ctx.moveTo(x,y)
+        else ctx.lineTo(x,y)
+      }
     }
+    ctx.closePath();ctx.fillStyle=front ? sun : amber;ctx.fill()
+    const glint=start+Math.PI*(.5+.28*Math.sin(offset))
+    ctx.beginPath()
+    ctx.ellipse(0,lane*4-2,radius,radius*.47,0,glint-.19,glint+.19)
+    ctx.strokeStyle=front ? white : sun;ctx.lineWidth=1.3;ctx.stroke()
     const tipX = radius * Math.cos(offset)
     const tipY = radius * .47 * Math.sin(offset) + lane * 4 - 2
     if ((Math.sin(offset) > 0) === front) {
@@ -101,8 +108,8 @@ function inkTide(ctx: CanvasRenderingContext2D,t:number,hit:DOMPoint,dir:number)
   ctx.lineTo(width+12,height+8);ctx.closePath()
   const thinning = smooth(phase(runoff,.08,.65))
   const film = ctx.createLinearGradient(0,surface(hit.x)-55,0,surface(hit.x)+height*.8)
-  film.addColorStop(0,`rgba(255,220,145,${1-.68*thinning})`)
-  film.addColorStop(.26,`rgba(229,174,80,${1-.46*thinning})`)
+  film.addColorStop(0,'#ffdc91')
+  film.addColorStop(.26,'#e5ae50')
   film.addColorStop(1,'#d9a346')
   ctx.fillStyle=film;ctx.fill();ctx.strokeStyle=runoff ? '#bc892f' : deep;ctx.lineWidth=2;ctx.stroke()
   ctx.clip()
@@ -177,7 +184,6 @@ function inkTide(ctx: CanvasRenderingContext2D,t:number,hit:DOMPoint,dir:number)
     const y=surface(x)+4
     ctx.save();ctx.translate(x,y);ctx.scale(dir*(.7+.18*Math.sin(i)),.8+.22*Math.cos(i))
     ctx.fillStyle=sun;ctx.strokeStyle=deep;ctx.lineWidth=1.7
-    const lip=new Path2D('M-74 10Q-29 7 -6 -22Q13 -48 34 -33Q44 -24 34 -16Q36 -32 23 -29Q12 -27 8 -12Q2 4 -22 11Z')
     ctx.fill(lip);ctx.stroke(lip)
     for(let j=0;j<3;j++){
       const u=(travel*.85+i*.37+j*.27+10)%1
@@ -188,55 +194,81 @@ function inkTide(ctx: CanvasRenderingContext2D,t:number,hit:DOMPoint,dir:number)
   }
 }
 
-export function goldWave(ctx:CanvasRenderingContext2D,tip:DOMPoint,launch:DOMPoint,hit:DOMPoint,t:number,
-  preparation:number,opening:boolean,stamp:DOMRect,entry?:DOMPoint){
-  ctx.save();ctx.lineCap='round';ctx.lineJoin='round'
-  const dir=opening?1:-1
-  const power=smooth(clamp(preparation))*(1-phase(t,.135,.26))
-  nibLight(ctx,tip,power,preparation+t*4)
-  const flight=phase(t,.135,.34)
-  const dx=hit.x-launch.x,dy=hit.y-launch.y
-  const bend=Math.min(68,Math.hypot(dx,dy)*.28)*dir
-  const curve=(u:number)=>new DOMPoint(launch.x+dx*u,launch.y+dy*u-bend*Math.sin(Math.PI*u))
-  if(t>=.135 && t<.40){
-    const head=flight*(.48+.52*flight)
-    const drain=phase(t,.34,.40)
-    for(let i=0;i<3;i++){
-      const start=Math.max(0,head-(.43-i*.065)*(1-drain))
-      ctx.beginPath()
-      for(let j=0;j<=24;j++){
-        const u=start+(head-start)*j/24,p=curve(u)
-        const y=p.y+(i-1)*6*Math.sin(j*Math.PI/24)
-        if(j===0)ctx.moveTo(p.x,y);else ctx.lineTo(p.x,y)
+// A hooked leading edge and a thin broken rim keep the cut legible at phone size.
+const slashEdge = new Path2D('M-27 -29C-4 -27 12 -17 13 -3C16 12 0 22 -32 28C-15 20 -5 14 -3 7C1 -4 -8 -18 -27 -29Z')
+const slashFoam = new Path2D('M-24 -27C-4 -24 9 -14 10 -5Q4 -17 -10 -19L-8 -16ZM8 3Q12 15 -18 23Q1 15 8 3Z')
+
+export function goldSlash(ctx:CanvasRenderingContext2D, launch:DOMPoint, bend:DOMPoint, hit:DOMPoint,
+  ms:number, release:number, impact:number, opening:boolean) {
+  if(ms<=release || ms>=impact+85) return
+  const flight=phase(ms,release,impact)
+  const head=flight*(.56+.44*flight)
+  const collapse=smooth(phase(ms,impact,impact+85))
+  const tail=Math.max(0,head-.55*(1-collapse))
+  const side=opening ? 1 : -1
+  const scale=Math.min(1,Math.max(.58,Math.hypot(hit.x-launch.x,hit.y-launch.y)/290))
+  const width=scale*(.32+.68*smooth(phase(flight,0,.23)))*(1-collapse)
+  ctx.save()
+  ctx.lineJoin='round'
+  // Draw the ribbon from the actual wand arc. The tail catches the leading
+  // edge after contact, giving the water a couple of frames of follow-through.
+  for(let lane=0;lane<2;lane++){
+    ctx.beginPath()
+    for(const edge of [-1,1]){
+      for(let i=0;i<=16;i++){
+        const j=edge<0 ? i/16 : 1-i/16
+        const u=tail+(head-tail)*j, v=1-u
+        const x=v*v*launch.x+2*v*u*bend.x+u*u*hit.x
+        const y=v*v*launch.y+2*v*u*bend.y+u*u*hit.y
+        const dx=v*(bend.x-launch.x)+u*(hit.x-bend.x)
+        const dy=v*(bend.y-launch.y)+u*(hit.y-bend.y)
+        const normal=1/Math.max(1,Math.hypot(dx,dy))
+        const offset=side*width*((lane===0?15:-10)*Math.sin(j*Math.PI*1.3)
+          +edge*(lane===0?4.3:1.6)*Math.sin(j*Math.PI))
+        const px=x-dy*normal*offset, py=y+dx*normal*offset
+        if(i===0 && edge<0) ctx.moveTo(px,py)
+        else ctx.lineTo(px,py)
       }
-      ctx.lineWidth=(5-i*1.4)*(1-drain)+.1
-      ctx.strokeStyle=[deep,amber,sun][i];ctx.stroke()
     }
-    const p=curve(head)
-    ctx.save();ctx.translate(p.x,p.y);ctx.rotate(Math.atan2(dy-bend*Math.PI*Math.cos(Math.PI*head),dx))
-    const size=(.42+.5*smooth(phase(t,.135,.18)))*(1-drain)
-    ctx.scale(size,size);ctx.fillStyle=amber;ctx.strokeStyle=deep;ctx.lineWidth=2
-    ctx.fill(shark);ctx.stroke(shark)
-    ctx.fillStyle=white;ctx.fill(new Path2D('M-16 1Q1 5 19 -3Q9 6 -5 6Z'))
-    ctx.beginPath();ctx.arc(12,-4,1.25,0,tau);ctx.fillStyle=deep;ctx.fill();ctx.restore()
+    ctx.closePath();ctx.fillStyle=lane===0 ? '#e4a63a' : '#be8327';ctx.fill()
   }
+  const v=1-head
+  ctx.translate(v*v*launch.x+2*v*head*bend.x+head*head*hit.x,v*v*launch.y+2*v*head*bend.y+head*head*hit.y)
+  ctx.rotate(Math.atan2(v*(bend.y-launch.y)+head*(hit.y-bend.y),v*(bend.x-launch.x)+head*(hit.x-bend.x)))
+  ctx.scale(width,width*side)
+  ctx.translate(-13,3)
+  ctx.fillStyle='#eeb64d';ctx.strokeStyle=deep;ctx.lineWidth=1.35
+  ctx.fill(slashEdge);ctx.stroke(slashEdge);ctx.fillStyle=white;ctx.fill(slashFoam)
+  for(let i=0;i<6;i++){
+    const age=(flight*1.4+i*.37)%1
+    ctx.beginPath();ctx.ellipse(-9-age*34,(i%2?1:-1)*(13+age*(12+i*2)),3.7-2*age,1.3,-.4,0,tau)
+    ctx.fillStyle=i%2 ? sun : amber;ctx.fill()
+  }
+  ctx.restore()
+}
+
+export function goldWater(ctx:CanvasRenderingContext2D,hit:DOMPoint,t:number,
+  stamp:DOMRect, opening:boolean, entry?:DOMPoint){
+  if (t<.34) return
+  ctx.save();ctx.lineCap='round';ctx.lineJoin='round'
   if(t>.34 && t<.56){
     const u=phase(t,.34,.56)
     ctx.save();ctx.translate(hit.x,hit.y)
-    for(let i=0;i<13;i++){
-      const a=i*tau/13
-      const r=(24+13*Math.sin(i*7))*(1-(1-u)**2)
+    for(let i=0;i<11;i++){
+      const a=-Math.PI+.18+i*(Math.PI-.36)/10
+      const r=(32+24*Math.sin(i*7)**2)*(1-(1-u)**2)
       ctx.save();ctx.rotate(a);ctx.translate(r,0)
       ctx.fillStyle=i%2?amber:sun;ctx.strokeStyle=deep;ctx.lineWidth=.8
       const tail=16*(1-u)
-      ctx.beginPath();ctx.moveTo(tail,0);ctx.quadraticCurveTo(-tail,6*(1-u),-tail,-1)
+      ctx.beginPath();ctx.moveTo(tail,0);ctx.bezierCurveTo(-2,1,-tail,7*(1-u),-tail,2)
+      ctx.quadraticCurveTo(-tail,-3,tail,0)
       ctx.closePath();ctx.fill();ctx.stroke();ctx.restore()
     }
     ctx.restore()
   }
   stampRipples(ctx,stamp,hit,t)
-  inkTide(ctx,t,hit,dir)
-  if(entry && opening && t>.85){
+  inkTide(ctx,t,hit,opening ? 1 : -1)
+  if(entry && t>.85){
     const u=phase(t,.85,.985)
     ctx.fillStyle=amber;ctx.beginPath()
     ctx.arc(hit.x+(entry.x-hit.x)*u,hit.y+(entry.y-hit.y)*u*u-26*Math.sin(Math.PI*u),3.7*(1-phase(t,.985,1)),0,tau);ctx.fill()

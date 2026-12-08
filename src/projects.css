@@ -87,7 +87,6 @@
 .stamp-kds-online-shop .stamp-name::after { content: ""; display: inline-block; vertical-align: middle; margin-left: .4em; width: .34em; height: .34em; background: #628efd; }
 .project-story .stamp-kds-online-shop .stamp-name::after { display: none; }
 @media (prefers-reduced-motion: no-preference) {
-  .project-stamp:is(:hover,:focus-visible) .stamp-kds-online-shop .stamp-name::after { transform: translateX(.34em); transition: transform 140ms ease-out; }
   .project-stamp:is(:hover,:focus-visible) .stamp-xlx-top-up { animation: stamp-rock 400ms ease-out; transform-origin: center bottom; }
 }
 @keyframes stamp-rock { 30% { transform: rotate(3deg); } 68% { transform: rotate(-2deg); } }
@@ -162,6 +161,12 @@
 .loose-stamp { position: fixed; z-index: 99; transform-origin: left top; pointer-events: none; }
 .stamp-action { position: fixed; inset: 0; overflow: hidden; pointer-events: none; z-index: 99; }
 .stitch-ink { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 100; }
+.he-caster > img:first-child {
+  clip-path: polygon(0 0,100% 0,100% 68%,0 68%,0 66.4%,54% 66.4%,54% 51.6%,0 51.6%);
+}
+.project-guide.he-caster > img.he-cast-hem {
+  position: absolute; inset: 0; clip-path: inset(67.8% 0 0); transform-origin: 50% 68%;
+}
 .stamp-dogear {
   position: absolute; right: 0; top: 0; width: 18px; height: 18px;
   background: linear-gradient(45deg, #816787, #fbecff 58%, #bfa8bf 90%);
@@ -201,6 +206,19 @@
   position: absolute;
   inset: 0;
   clip-path: polygon(33% 54%,37% 53%,50% 51%,53% 57%,52% 61%,49% 65%,43% 66%,38% 66%,34% 63%,32% 58%);
+}
+@media (min-width: 64rem) {
+  /* The fold and dust effects copy the paper outside the desk. Give both
+     the same layout unit so the animated print matches the live album. */
+  .project-desk:has(.stamp-grid), .project-paper:has(> .stamp-grid) { font-size: .85rem; }
+  .project-desk:has(.stamp-grid) { width: min(100%, 34em); }
+  .project-desk:has(.stamp-grid) .project-guide { width: 5.5em; top: -3.45em; right: 1.4em; }
+  .project-paper:has(> .stamp-grid) { padding: 2.15em; }
+  .project-mast { padding-bottom: .8em; margin-bottom: 1.25em; }
+  .project-heading { font-size: 3em; }
+  .stamp-grid { gap: 1em 1.25em; }
+  .stamp-grid .stamp-cut { padding: .4375em; }
+  .stamp-grid .stamp-name { font-size: 1.18em; }
 }
 .folded-album, .album-fold { position: absolute; top: 0; left: 0; transform-origin: 0 0; will-change: transform; }
 .album-fold { width: 100%; overflow: hidden; }

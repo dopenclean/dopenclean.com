@@ -46,26 +46,55 @@ function passDeskWand(actor:ReturnType<typeof drawKdsBody>, elapsed:number, mirr
 export function deskCastArt(ctx:CanvasRenderingContext2D, opening:boolean, screen:HTMLElement,
   frozen:HTMLElement, details:HTMLElement, thumb:HTMLImageElement, badge:DOMRect, square:Point,
   ghost:HTMLElement, guide:HTMLElement, actor:ReturnType<typeof drawKdsBody>, start:Point, size:number, startAngle:number, curtain?:HTMLElement) {
-  const cards = Array.from(screen.querySelectorAll<HTMLElement>('.oms-card'))
-  const targets = cards.map(card=>center(card.getBoundingClientRect()))
+  const cards = opening ? Array.from(screen.querySelectorAll<HTMLElement>('.oms-card')) : []
+  const strikes = cards.map((card, i) => {
+    const icon = card.querySelector('svg')!
+    return {card, target:center(icon.getBoundingClientRect()), delay:i*48}
+  })
+  for (const card of cards) card.style.opacity='0'
   const logoStart = center(badge)
   // CSS places the live perch from the gallery layout, including the narrow layout.
   const burstAt = 1780
-  const duration = opening ? extraLead+burstAt+640 : 1200
+  const duration = opening ? extraLead+burstAt+800 : 1200
   let origin:Point | undefined
-  function positionCards(t:number, point:Point) {
-    cards.forEach((card,i)=>{
-      const age=t-burstAt-i*16
-      const p=phase(age,0,510)
-      const overshoot=.07*Math.sin(Math.PI*phase(age,200,530))
-      const distance=1-p-overshoot
-      card.style.translate=(distance*(point.x-targets[i].x))+'px '+(distance*(point.y-targets[i].y)-16*Math.sin(p*Math.PI))+'px'
-      card.style.scale=String(.035+.965*p+overshoot)
-      card.style.opacity=String(phase(age,0,95))
-    })
+  function discharge(age:number, source:Point) {
+    for (const {card,target,delay} of strikes) {
+      const time=age-delay
+      if (time<0) continue
+      const dx=target.x-source.x, dy=target.y-source.y
+      const flight=Math.min(235,120+Math.hypot(dx,dy)*.26)
+      const lift=Math.min(48,15+Math.abs(dx)*.12)
+      const point=(u:number)=>({x:source.x+dx*u, y:source.y+dy*u-4*lift*u*(1-u)})
+      if (time<flight+65) {
+        const head=Math.min(1,time/flight)
+        const tail=Math.max(0,Math.min(1,(time-65)/flight))
+        drawKdsBolt(ctx,point(tail),point(head),1-phase(time,flight,flight+65),age/1000,2+delay)
+      }
+      const contact=time-flight
+      if (contact<0) continue
+      // The bolt seats at the icon. Its impulse carries the row a few pixels
+      // along the arrival direction before the label springs back into register.
+      const impact=phase(contact,0,75)
+      const settle=1-phase(contact,75,310)
+      const kick=impact*settle
+      const tilt=Math.atan2(dy+4*lift,dx)
+      card.style.transform=`translate3d(${9*Math.cos(tilt)*kick}px,${9*Math.sin(tilt)*kick}px,0)`
+      card.style.opacity=String(phase(contact,0,110))
+      if (contact<120) {
+        const flare=1-contact/120
+        ctx.save()
+        ctx.translate(target.x,target.y)
+        ctx.fillStyle='#beefff'
+        ctx.globalAlpha=flare
+        ctx.beginPath()
+        ctx.moveTo(0,-9*flare); ctx.lineTo(2,-2); ctx.lineTo(8*flare,0); ctx.lineTo(2,2)
+        ctx.lineTo(0,9*flare); ctx.lineTo(-2,2); ctx.lineTo(-8*flare,0); ctx.lineTo(-2,-2)
+        ctx.closePath(); ctx.fill(); ctx.restore()
+      }
+    }
   }
   return {duration, impactAt:extraLead+640, clear() {
-    for(const card of cards) for(const prop of ['translate','scale','opacity']) card.style.removeProperty(prop)
+    for(const card of cards) for(const prop of ['transform','opacity']) card.style.removeProperty(prop)
   }, draw(elapsed:number, landingAngle:number) {
     const t=opening?Math.max(0,elapsed-extraLead):elapsed
     const destination=center(guide.getBoundingClientRect())
@@ -97,20 +126,28 @@ export function deskCastArt(ctx:CanvasRenderingContext2D, opening:boolean, scree
       passDeskWand(actor,elapsed,turn<.5,{x:hx,y:hy},backswing)
     } else {
       actor.hold({x:mix(hx,256,front), y:mix(hy,350,front)},4*lift+10*wind,lift,front)
-      const grip=actor.wand.parentElement as unknown as SVGGElement
-      const aimPoint=new DOMPoint(square.x,square.y).matrixTransform(grip.getScreenCTM()!.inverse())
-      const aimAngle=Math.atan2(aimPoint.x,-aimPoint.y)*180/Math.PI
+      let aimAngle=backswing
+      if (opening && aim>0 && lift<1) {
+        const grip=actor.wand.parentElement as unknown as SVGGElement
+        const aimPoint=new DOMPoint(square.x,square.y).matrixTransform(grip.getScreenCTM()!.inverse())
+        aimAngle=Math.atan2(aimPoint.x,-aimPoint.y)*180/Math.PI
+      }
       const angle=opening?mix(mix(backswing,aimAngle,aim),0,lift):
         mix(mix(-25*wind,112,sweep),albumWandAngle,phase(t,400,710))
       actor.wand.setAttribute('transform',`rotate(${mix(angle,180,front)})`)
     }
     ghost.toggleAttribute('data-overhead',lift>.85)
-    const tip=new DOMPoint(0,-218).matrixTransform(actor.wand.getScreenCTM()!)
-    ctx.clearRect(0,0,innerWidth,innerHeight)
     if(curtain) {
       // Cut through the Desk at the wrist snap. The live bay is visible in the opening.
       if(t<310) return
-      origin ??= {x:tip.x,y:tip.y}
+      if(t>=961) {
+        if (!curtain.hidden) ctx.clearRect(0,0,innerWidth,innerHeight)
+        curtain.hidden=true
+        return
+      }
+      const tip=(!origin || t<505) ? new DOMPoint(0,-218).matrixTransform(actor.wand.getScreenCTM()!) : origin
+      origin ??= tip
+      ctx.clearRect(0,0,innerWidth,innerHeight)
       const cut=phase(t,310,505), open=phase(t,483,961)
       const seamX=(y:number)=>origin!.x+(origin!.y-y)*.55
       const width=innerWidth, height=innerHeight
@@ -135,6 +172,8 @@ export function deskCastArt(ctx:CanvasRenderingContext2D, opening:boolean, scree
       }
       return
     }
+    const tip=new DOMPoint(0,-218).matrixTransform(actor.wand.getScreenCTM()!)
+    ctx.clearRect(0,0,innerWidth,innerHeight)
     const hitAt=640
     frozen.style.opacity=String(1-phase(t,hitAt,935))
     details.style.opacity=String(phase(t,1430,1600))
@@ -160,15 +199,6 @@ export function deskCastArt(ctx:CanvasRenderingContext2D, opening:boolean, scree
       const hit=phase(t,555,hitAt)
       drawKdsBolt(ctx,tip,{x:mix(tip.x,square.x,hit),y:mix(tip.y,square.y,hit)},1,t/1000,3)
     }
-    positionCards(t,origin??orb)
-    if(origin && t<burstAt+320) {
-      targets.forEach((target,i)=>{
-        const age=t-burstAt
-        const head=phase(age,0,160+i*13), tail=phase(age,50,287+i*8)
-        drawKdsBolt(ctx,{x:mix(origin!.x,target.x,tail),y:mix(origin!.y,target.y,tail)},
-          {x:mix(origin!.x,target.x,head),y:mix(origin!.y,target.y,head)},(1-tail)*.84,t/1000,i)
-      })
-    }
+    if (origin) discharge(t-burstAt,origin)
   }}
 }
-

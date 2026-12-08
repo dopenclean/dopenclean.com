@@ -82,17 +82,17 @@ export function kdsBranchCast(guide: HTMLElement, opening: boolean, branch: KdsV
     film.append(frozen)
   }
   film.append(canvas,ghost)
-  document.body.append(film)
   main.inert = true
   main.setAttribute('data-window-cast','')
   change()
+  document.body.append(film)
   const actor = drawKdsBody(ghost.querySelector('svg')!)
   const thumb = (opening ? frozen : main).querySelector<HTMLImageElement>(`[data-kds-choice="${branch}"] img`)!
   const badge = thumb.getBoundingClientRect()
   // The two KDS marks have the same square cut into the upper corner.
   const square = {x:badge.left+.807*badge.width, y:badge.top+.296*badge.height}
   const screen = opening ? main.querySelector<HTMLElement>(surface)! : frozen
-  const bounds = screen.getBoundingClientRect()
+  const bounds = opening ? screen.getBoundingClientRect() : oldRect
   const details = main.querySelector<HTMLElement>(opening ? (desk ? '.oms' : '.shop-details') : '.kds-split')!
   const phone = matchMedia('(max-width:36rem)').matches
   const street = {x: phone ? .51 : .53, y: phone ? .43 : .55}
