@@ -1,5 +1,5 @@
 // The holes and the flakes share a clock and an origin on the printed sheet.
-export function albumDust(sheet: HTMLElement, rect: DOMRect, hit: { x: number; y: number }) {
+function dustPattern(sheet: HTMLElement, rect: DOMRect, hit: { x: number; y: number }) {
   const stamps = Array.from(sheet.querySelectorAll<HTMLElement>('.stamp-cut'), stamp => ({
     rect: stamp.getBoundingClientRect(),
     paper: getComputedStyle(stamp).getPropertyValue('--stock'),
@@ -16,7 +16,6 @@ export function albumDust(sheet: HTMLElement, rect: DOMRect, hit: { x: number; y
     element.setAttribute('width', String(rect.width + 12))
     element.setAttribute('height', String(rect.height + 12))
   }
-  sheet.before(svg)
   let seed = 7451
   const random = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296)
   const subdivisions = matchMedia('(pointer: coarse) and (max-width: 600px)').matches ? 17 : 24
@@ -51,7 +50,7 @@ export function albumDust(sheet: HTMLElement, rect: DOMRect, hit: { x: number; y
     }
   }
   let cleared = false
-  return (ctx: CanvasRenderingContext2D, age: number) => {
+  function draw(sheet: HTMLElement, ctx: CanvasRenderingContext2D, age: number) {
     if (age <= 0 || (cleared && age > 2.8)) return
     let path = '', allOpen = true
     for (const cell of cells) {
@@ -89,4 +88,25 @@ export function albumDust(sheet: HTMLElement, rect: DOMRect, hit: { x: number; y
       if (allOpen) { sheet.style.visibility='hidden'; cleared=true }
     }
   }
+  return (print: HTMLElement) => {
+    print.before(svg)
+    return (ctx: CanvasRenderingContext2D, age: number) => draw(print, ctx, age)
+  }
+}
+
+const patterns = new WeakMap<HTMLElement, {rect:DOMRect; hitX:number; hitY:number; attach:ReturnType<typeof dustPattern>}>()
+
+export function prepareAlbumDust(paper: HTMLElement) {
+  const logo = paper.querySelector('.stamp-kds-online-shop .stamp-logo')!.getBoundingClientRect()
+  const rect = paper.getBoundingClientRect()
+  const hit = {x:logo.left+logo.width/2, y:logo.top+logo.height/2}
+  patterns.set(paper,{rect,hitX:hit.x,hitY:hit.y,attach:dustPattern(paper,rect,hit)})
+}
+
+export function takeAlbumDust(paper: HTMLElement, rect: DOMRect, hit: {x:number;y:number}) {
+  const cached = patterns.get(paper)
+  patterns.delete(paper)
+  if (cached && rect.width===cached.rect.width && rect.height===cached.rect.height &&
+    rect.x===cached.rect.x && rect.y===cached.rect.y && hit.x===cached.hitX && hit.y===cached.hitY) return cached.attach
+  return dustPattern(paper,rect,hit)
 }

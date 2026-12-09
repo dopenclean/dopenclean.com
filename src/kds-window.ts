@@ -19,6 +19,28 @@ function hoverAngle(guide: HTMLElement) {
   const matrix = new DOMMatrixReadOnly(transform)
   return Math.atan2(matrix.b, matrix.a) * 180 / Math.PI
 }
+
+function trackLanding(guide: HTMLElement) {
+  const measured = center(guide.getBoundingClientRect())
+  const transform = getComputedStyle(guide).transform
+  const matrix = new DOMMatrixReadOnly(transform === 'none' ? undefined : transform)
+  const hover = guide.getAnimations().find(animation => animation instanceof CSSAnimation &&
+    (animation.animationName === 'kds-hover' || animation.animationName === 'oms-hover')) as CSSAnimation | undefined
+  const tilt = Math.atan2(matrix.b,matrix.a)*180/Math.PI
+  if (!hover) return () => ({point:measured, angle:tilt})
+  const menu = hover.animationName === 'kds-hover'
+  const duration = Number(hover.effect!.getComputedTiming().duration)
+  const clock = Number(document.timeline.currentTime)
+  const phase = Number(hover.currentTime)
+  // The idle keyframes move vertically and rotate about the centre. Sample the
+  // same cycle from its clock without measuring the hidden SVG on each frame.
+  return (now: number) => {
+    const cycle = ((phase + now - clock) % duration) / duration
+    const lift = (1 - Math.cos(2*Math.PI*cycle)) / 2
+    return {point:{x:measured.x, y:measured.y-matrix.f-(menu?7:4)*lift},
+      angle:menu ? 6-3*lift : 0}
+  }
+}
 function pin(el: HTMLElement, r: DOMRect) {
   Object.assign(el.style,{position:'absolute',left:r.left+'px',top:r.top+'px',width:r.width+'px',height:r.height+'px',margin:'0',boxSizing:'border-box'})
 }
@@ -45,8 +67,10 @@ export function kdsBranchCast(guide: HTMLElement, opening: boolean, branch: KdsV
   if (video) {
     const still = document.createElement('canvas')
     if (video.readyState >= 2) {
-      still.width = video.videoWidth; still.height = video.videoHeight
-      still.getContext('2d')!.drawImage(video,0,0)
+      const scale = Math.min(1, oldRect.width * effectPixelRatio(2) / video.videoWidth)
+      still.width = Math.max(1, Math.round(video.videoWidth * scale))
+      still.height = Math.max(1, Math.round(video.videoHeight * scale))
+      still.getContext('2d')!.drawImage(video,0,0,still.width,still.height)
       Object.assign(still.style,{position:'static',width:'100%',height:'100%',display:'block'})
       frozen.replaceChildren(still)
     } else {
@@ -101,6 +125,10 @@ export function kdsBranchCast(guide: HTMLElement, opening: boolean, branch: KdsV
   const screen = opening ? main.querySelector<HTMLElement>(surface)! : frozen
   const bounds = opening ? screen.getBoundingClientRect() : oldRect
   const details = main.querySelector<HTMLElement>(opening ? (desk ? '.oms' : '.shop-details') : '.kds-split')!
+  const landing = trackLanding(guide)
+  const scrollStart = {x:scrollX, y:scrollY}
+  let scrollOffset = {x:0, y:0}
+  function readScroll() { scrollOffset = {x:scrollStart.x-scrollX, y:scrollStart.y-scrollY} }
   const phone = matchMedia('(max-width:36rem)').matches
   const street = {x: phone ? .51 : .53, y: phone ? .43 : .55}
   const deskArt = desk ? deskCastArt(ctx, opening, screen, frozen, details, thumb, badge, square, ghost, actor, start, size, startAngle, curtains) : null
@@ -109,7 +137,7 @@ export function kdsBranchCast(guide: HTMLElement, opening: boolean, branch: KdsV
   // All geometry comes from the two live pages. Insert the film after those reads.
   guide.style.visibility = 'hidden'
   document.body.append(film)
-  let frame = 0, closed = false, started = false
+  let frame = 0, closed = false
   const began = performance.now()
   function finish() {
     if (closed) return
@@ -125,6 +153,7 @@ export function kdsBranchCast(guide: HTMLElement, opening: boolean, branch: KdsV
     main.removeAttribute('data-window-cast')
     main.querySelector('video')?.dispatchEvent(new Event('window-open'))
     window.removeEventListener('resize',finish)
+    window.removeEventListener('scroll',readScroll)
     done()
   }
   function stroke(from: Point, to: Point, progress: number, t: number, alpha: number) {
@@ -142,9 +171,8 @@ export function kdsBranchCast(guide: HTMLElement, opening: boolean, branch: KdsV
     ctx.restore()
   }
   function tick(now: number) {
-    // Sample the live hover before writing either the film or the character.
-    const end=center(guide.getBoundingClientRect())
-    const landingAngle=hoverAngle(guide)
+    const {point, angle:landingAngle} = landing(now)
+    const end = {x:point.x+scrollOffset.x, y:point.y+scrollOffset.y}
     if (deskArt) {
       const elapsed = now-began
       if (opening) sky.style.opacity = String(1-beat(elapsed,deskArt.impactAt,deskArt.impactAt+755))
@@ -201,11 +229,6 @@ export function kdsBranchCast(guide: HTMLElement, opening: boolean, branch: KdsV
       frozen.style.opacity=String(1-beat(t,500,700))
       thumb.style.transform='rotate('+(-6*Math.sin(Math.PI*beat(t,500,690)))+'deg)'
       details.style.opacity=String(beat(t,740,1030))
-      if (t>=540&&!started) {
-        started=true
-        main.removeAttribute('data-window-cast')
-        main.querySelector('video')?.dispatchEvent(new Event('window-open'))
-      }
     } else {
       if (captions) {
         captions.style.opacity = String(1-beat(t,485,715))
@@ -296,6 +319,7 @@ export function kdsBranchCast(guide: HTMLElement, opening: boolean, branch: KdsV
     if(t>=(opening ? 1170 : 1320)) finish(); else frame=requestAnimationFrame(tick)
   }
   window.addEventListener('resize',finish,{once:true})
+  window.addEventListener('scroll',readScroll,{passive:true})
   tick(began)
   return finish
 }

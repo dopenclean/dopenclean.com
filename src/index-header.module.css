@@ -16,13 +16,22 @@
   text-align: center;
 }
 
-.header[data-loading='true'] {
+.header[data-loading='true'], .header[data-actor-loading='true'] .helper {
   visibility: hidden;
 }
 
 .header[data-landed='true'] {
   /* The hidden opening layout can be taller than a short viewport. */
   block-size: 100svh;
+}
+
+.preparingHelper {
+  position: fixed;
+  inset: 0;
+  visibility: hidden;
+  opacity: 0;
+  overflow: clip;
+  pointer-events: none;
 }
 
 .backButton {
@@ -149,6 +158,10 @@
 
 .helper[data-helper-phase='idle'] .helperGhost {
   display: block;
+}
+.helperSceneLayout[data-measure-cast] :is(.helperGhost,.spellPanel[hidden]) {
+  display:block;
+  visibility:hidden;
 }
 
 .helper[data-helper-phase='idle'] :is(.helperLabel, .helperHint) {
@@ -366,6 +379,9 @@
   65% { opacity: 1; }
   to { transform: translate(0) rotate(0); opacity: 1; }
 }
+
+.preparingHelper .backButton,
+.preparingHelper .helper[data-helper-phase='idle'] :is(.ghostBody,.ghostEyes) { animation: none; }
 
 @keyframes back-slide-in {
   from { transform: translateX(calc(-100% - 1rem)); }

@@ -2,7 +2,7 @@ import { effectPixelRatio } from './draw-frames'
 import { drawKdsBody, kdsArtMatrix } from './kds-body'
 import { drawKdsBolt } from './kds-discharge'
 import { kdsInkEcho } from './project-motion'
-import { albumDust } from './album-dust'
+import { takeAlbumDust } from './album-dust'
 import { bayReveal } from './kds-bay-reveal'
 import { albumWandAngle, readyPose } from './wand-poses'
 
@@ -14,9 +14,10 @@ function phase(t:number,a:number,b:number) {
 }
 const midpoint = (r:DOMRect):Point => ({x:r.left+r.width/2,y:r.top+r.height/2})
 
-function snapshot(node:HTMLElement) {
+function snapshot(node:HTMLElement, content?:HTMLElement) {
   const rect=node.getBoundingClientRect()
-  const clone=node.cloneNode(true) as HTMLElement
+  const clone=node.cloneNode(!content) as HTMLElement
+  if (content) clone.append(content.cloneNode(true))
   Object.assign(clone.style,{position:'absolute',margin:'0',left:rect.left+'px',top:rect.top+'px',width:rect.width+'px',height:rect.height+'px'})
   return {clone,rect}
 }
@@ -30,10 +31,11 @@ export function kdsCast(source:HTMLElement,guide:HTMLElement,opening:boolean,
     stamp:paper.querySelector<HTMLElement>('.stamp-kds-online-shop .stamp-logo')!.getBoundingClientRect(),
   })
   const captureSplit=()=>({
-    sheet:snapshot(paper),ghost:guide.getBoundingClientRect(),guideWidth:guide.offsetWidth,
+    sheet:snapshot(paper,paper.querySelector<HTMLElement>('.kds-split')!),ghost:guide.getBoundingClientRect(),guideWidth:guide.offsetWidth,
     logos:Array.from(paper.querySelectorAll<HTMLImageElement>('.kds-pair img'),img=>({rect:img.getBoundingClientRect(),src:img.src})),
   })
   const albumBefore=opening ? captureAlbum() : undefined
+  const attachDust=albumBefore && takeAlbumDust(paper,albumBefore.sheet.rect,midpoint(albumBefore.stamp))
   const splitBefore=opening ? undefined : captureSplit()
   change()
   const album=albumBefore ?? captureAlbum()
@@ -89,7 +91,7 @@ export function kdsCast(source:HTMLElement,guide:HTMLElement,opening:boolean,
     return angle + 360*Math.round((465-angle)/360)
   }
   const nib=new DOMPoint(0,-218)
-  const disperse=opening ? albumDust(album.sheet.clone,album.sheet.rect,start) : undefined
+  const disperse=attachDust?.(album.sheet.clone)
   const revealBay=opening ? bayReveal(daylight,start) : undefined
   const duration=5.45
   const firstRelease=1.04

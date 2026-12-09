@@ -20,6 +20,14 @@
   cursor: pointer;
   text-decoration: none;
 }
+.project-page[data-preparing-album] {
+  position: fixed;
+  inset: 0;
+  opacity: 0;
+  visibility: hidden;
+  overflow: hidden;
+  pointer-events: none;
+}
 .project-page .project-back { background: #191819; color: white; }
 .project-desk { width: min(100%, 34rem); position: relative; }
 .project-desk .project-guide {
@@ -227,6 +235,17 @@
 }
 .folded-album, .album-fold { position: absolute; top: 0; left: 0; transform-origin: 0 0; will-change: transform; }
 .album-fold { width: 100%; overflow: hidden; }
+.album-fold-stage {
+  position: fixed;
+  inset: 0;
+  z-index: 99;
+  pointer-events: none;
+  overflow: clip;
+  /* Below one color step, while still allowing the compositor to paint. */
+  opacity: .001;
+  will-change: opacity;
+}
+.album-fold-stage[data-playing] { opacity: 1; }
 .album-fold > i { position: absolute; inset: 0; background: #51405d; }
 body:has(.project-transition[data-returning]) [data-helper-landing] > div {
   animation: none;

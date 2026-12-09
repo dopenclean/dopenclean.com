@@ -6,7 +6,12 @@
 .project-page:not([hidden]):has(.oms) { padding:4.75rem 1.25rem 2.5rem; }
 .project-desk:has(.oms) { width:min(100%,44rem); }
 .oms.kds-desk-intro { width:100%; margin:0; color:#eceff3; }
-.oms *, .oms-focus * { box-sizing:border-box; }
+.oms *, .oms-standby *, .oms-focus * { box-sizing:border-box; }
+.oms-standby {
+  position:fixed; top:0; left:0; width:min(calc(100% - 2.5rem),44rem);
+  visibility:hidden; pointer-events:none; contain:layout paint;
+}
+@media(max-width:42rem) { .oms-standby { width:calc(100% - 2.3rem); } }
 .project-desk:has(.oms) .project-guide {
   --album-facing:1; left:var(--oms-left,0px); top:var(--oms-top,0px); right:auto;
   margin:0; transform:none;

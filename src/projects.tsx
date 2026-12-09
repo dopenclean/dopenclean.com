@@ -4,7 +4,9 @@ import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { flushSync } from 'react-dom'
 import { GhostWithWand } from './helper-spell'
 import { projectCatalog, type Project } from './project-catalog'
-import { prepareProjectAssets, projectAssetsReady, projectScene } from './project-motion'
+import { prepareProjectAssets, prepareStampAssets, projectAssetsReady, projectScene } from './project-motion'
+import { prepareFold } from './folding-paper'
+import { prepareAlbumDust } from './album-dust'
 import { albumWandAngle } from './wand-poses'
 import { stitchStamp } from './stamp-stitch'
 import { castGoldTide } from './gold-cast'
@@ -44,8 +46,8 @@ function Stamp({ project }: { project: Project }) {
   </span>
 }
 
-export function Projects() {
-  const [ready,setReady] = useState(() => projectAssetsReady && viewInHistory() === null)
+export function Projects({preparing = false}: {preparing?: boolean}) {
+  const [ready,setReady] = useState(() => projectAssetsReady && !projectInHistory())
   const [project,selectProject] = useState(projectInHistory)
   const [view,setView] = useState(viewInHistory)
   const pending = useRef(0)
@@ -53,6 +55,7 @@ export function Projects() {
   const paper = useRef<HTMLDivElement>(null)
   const ledger = useRef<HTMLDivElement>(null)
   const [ledgerPrepared,setLedgerPrepared] = useState(false)
+  const [deskPrepared,setDeskPrepared] = useState(false)
   const goldOpen = project?.id === 'hyper-eater'
   const galleryScroll = useRef(history.state?.galleryScroll ?? 0)
   const selectedStamp = useRef<string | undefined>(project?.id)
@@ -60,35 +63,54 @@ export function Projects() {
 
   useEffect(()=>{
     let mounted=true
-    const restoration = history.scrollRestoration
-    history.scrollRestoration = 'manual'
-    void Promise.all([prepareProjectAssets(),prepareBranch(viewInHistory())]).then(()=>{ if (mounted) setReady(true) })
+    void Promise.all([prepareProjectAssets(),prepareStampAssets(projectInHistory()?.id),prepareBranch(viewInHistory())]).then(()=>{ if (mounted) setReady(true) })
     return ()=>{
       mounted=false
       pending.current++
       finishMove.current?.()
-      history.scrollRestoration = restoration
     }
   },[])
 
-  // Shape the ledger's text at its final width while the album is at rest.
   useEffect(()=>{
-    if (!ready || project || ledgerPrepared) return
+    if (preparing) return
+    const restoration = history.scrollRestoration
+    history.scrollRestoration = 'manual'
+    return () => { history.scrollRestoration = restoration }
+  },[preparing])
+
+  // Prepare only the destinations of the currently settled menu.
+  useEffect(()=>{
+    if (!ready || view || (project && project.id !== 'kds-online-shop')) return
+    let active = true
+    let releaseFold: (() => void) | undefined
     let timer:number, idle:number | undefined
     function prepare() {
-      if (document.hidden || document.querySelector('.scene-transition,.stamp-action,.kds-film')) {
+      if (document.hidden || (!preparing && document.querySelector('.scene-transition,.stamp-action,.kds-film'))) {
         timer=window.setTimeout(schedule,300)
-      } else setLedgerPrepared(true)
+      } else if (project) {
+        void prepareBranch('desk').then(()=>{ if (active) setDeskPrepared(true) })
+        void prepareBranch('storefront')
+      } else if (paper.current) {
+        const animated = !matchMedia('(prefers-reduced-motion: reduce)').matches
+        if (animated) releaseFold = prepareFold(paper.current, !preparing)
+        if (!preparing) {
+          if (animated) prepareAlbumDust(paper.current)
+          if (animated) window.dispatchEvent(new Event('prepare-helper-return'))
+          void prepareStampAssets('kds-online-shop')
+          void prepareStampAssets('hyper-eater')?.then(()=>{ if (active) setLedgerPrepared(true) })
+        }
+      }
     }
     function schedule() {
       if (window.requestIdleCallback) idle=window.requestIdleCallback(prepare)
       else timer=window.setTimeout(prepare,150)
     }
     schedule()
-    return ()=>{clearTimeout(timer); if (idle!==undefined) window.cancelIdleCallback(idle)}
-  },[ready,project,ledgerPrepared])
+    return ()=>{active=false; releaseFold?.(); clearTimeout(timer); if (idle!==undefined) window.cancelIdleCallback(idle)}
+  },[ready,project,view,preparing])
 
   function display(next: Project | undefined, nextView: KdsView | null = null) {
+    if (next && !project) window.dispatchEvent(new Event('discard-helper-return'))
     const interrupted = !!finishMove.current
     finishMove.current?.()
     finishMove.current = undefined
@@ -160,14 +182,15 @@ export function Projects() {
       const request = ++pending.current
       if (!/\/projects(?:\.html)?\/?$/.test(location.pathname)) return
       const targetView = viewInHistory()
-      await prepareBranch(targetView)
+      await Promise.all([prepareBranch(targetView), prepareStampAssets(projectInHistory()?.id)])
       if (request === pending.current) display(projectInHistory(),targetView)
     }
     window.addEventListener('popstate',sync)
     return ()=>window.removeEventListener('popstate',sync)
   },[project,view])
 
-  return <main className="project-page helperTypography" hidden={!ready} data-gold={goldOpen || undefined}>
+  const albumReady = !project && projectAssetsReady
+  return <main className="project-page helperTypography" hidden={!ready && !albumReady} inert={preparing} aria-hidden={preparing || undefined} data-preparing-album={preparing || undefined} data-gold={goldOpen || undefined}>
     {ready && project?.id === 'hyper-eater' && <div className="he-breeze" aria-hidden="true">
       <svg viewBox="0 0 200 36"><path d="M3 24C48 26 81 6 121 10S169 21 197 15C165 25 146 14 120 13S51 30 3 24Z"/></svg>
       <svg viewBox="0 0 200 36"><path d="M4 19C58 26 98 5 159 13C105 10 61 29 4 19ZM135 18Q166 14 193 19Q163 17 135 18Z"/></svg>
@@ -200,13 +223,16 @@ export function Projects() {
     <div className="project-desk">
       <div ref={ghost} className="manga-ghost project-guide" data-wand-art="" data-lowered="true" aria-hidden="true"><GhostWithWand key={view === "desk" ? "overhead" : "ready"} electricArt atReady angle={albumWandAngle}/></div>
       {!goldOpen && <div ref={paper} className="project-paper">
-        {project?.id === 'kds-online-shop' ? <KdsSplit view={view} onSelect={selectBranch}/> : project ? <article className="project-story" key={project.id} style={{'--ink':project.ink} as CSSProperties}>
+        {project?.id === 'kds-online-shop' ? <KdsSplit view={view} onSelect={selectBranch} deskPrepared={deskPrepared}/> : project ? <article className="project-story" key={project.id} style={{'--ink':project.ink} as CSSProperties}>
           <header><Stamp project={project}/><div><h1 tabIndex={-1}>{project.name}</h1></div></header>
         </article> : <>
           <header className="project-mast"><h1 className="project-heading">Projects</h1>
           </header>
           <div className="stamp-grid">{projectCatalog.map(item=><button type="button" className="project-stamp" key={item.id}
-            onClick={()=>{
+            onClick={async ()=>{
+              const request = ++pending.current
+              await prepareStampAssets(item.id)
+              if (request !== pending.current) return
               const url=new URL(location.href)
               if(item.id==='hyper-eater' || item.id==='kds-online-shop') url.searchParams.set('project',item.id)
               history.pushState({projectId:item.id,galleryScroll:scrollY},'',url)

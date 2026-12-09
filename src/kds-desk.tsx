@@ -29,7 +29,7 @@ export function prepareDesk() {
   ])
 }
 
-export function KdsDesk() {
+export function KdsDesk({active}: {active: boolean}) {
   const scene = useRef<HTMLElement>(null)
   const perch = useRef<HTMLDivElement>(null)
   const dialog = useRef<HTMLDialogElement>(null)
@@ -41,6 +41,7 @@ export function KdsDesk() {
   const [selected, select] = useState<typeof exhibits[number] | null>(null)
   const [imageError, setImageError] = useState('')
   useLayoutEffect(() => {
+    if (!active) return
     const desk = scene.current!.closest<HTMLElement>('.project-desk')!
     const guide = desk.querySelector<HTMLElement>('.project-guide')!
     const actor = drawKdsBody(guide.querySelector('svg')!)
@@ -65,9 +66,10 @@ export function KdsDesk() {
       observer.observe(perch.current!)
     }
     return () => { pendingExhibit.current++; observer?.disconnect(); guide.removeAttribute('data-action-body') }
-  }, [])
+  }, [active])
   useLayoutEffect(() => {
     if (!selected) return
+    if (!active) { select(null); return }
     const node = dialog.current!
     node.showModal()
     const previous = document.body.style.overflow
@@ -91,8 +93,9 @@ export function KdsDesk() {
       closing.current = false
       trigger.current?.focus({preventScroll:true})
     }
-  }, [selected])
+  }, [selected, active])
   useLayoutEffect(() => {
+    if (!active) return
     function syncExhibit() {
       pendingExhibit.current++
       if (new URLSearchParams(location.search).get('view') !== 'desk') return
@@ -114,7 +117,7 @@ export function KdsDesk() {
     syncExhibit()
     window.addEventListener('popstate', syncExhibit)
     return () => window.removeEventListener('popstate', syncExhibit)
-  }, [])
+  }, [active])
   async function openExhibit(exhibit: typeof exhibits[number], button: HTMLButtonElement, push = true) {
     const request = ++pendingExhibit.current
     const image = new Image()
@@ -144,7 +147,7 @@ export function KdsDesk() {
     motion.updatePlaybackRate(-1.18)
     motion.play()
   }
-  return <article ref={scene} className="kds-desk-intro oms">
+  return <article ref={scene} className={active ? 'kds-desk-intro oms' : 'oms-standby'} inert={!active} aria-hidden={active ? undefined : true}>
     <header className="oms-header">
       <h1 tabIndex={-1}>KDS Desk</h1>
       <p>An Order Management System for tracking orders, managing items and customers, and creating vouchers.</p>

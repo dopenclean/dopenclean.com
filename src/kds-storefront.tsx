@@ -9,8 +9,9 @@ const languages = [
 ] as const
 const poster = root + 'wide-arrival.webp'
 
+let artwork: Promise<PromiseSettledResult<void>[]> | undefined
 export function prepareStorefront() {
-  return Promise.allSettled([poster, mapBackdrop].map(src => {
+  return artwork ??= Promise.allSettled([poster, mapBackdrop].map(src => {
     const image = new Image()
     image.src = src
     return image.decode()

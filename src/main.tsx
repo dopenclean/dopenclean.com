@@ -24,18 +24,23 @@ function isHelperPath() {
   return path === helperPath || path === `${helperPath}.html`
 }
 
-function IndexHeader() {
+function IndexHeader({ preparingReturn }: { preparingReturn: boolean }) {
   const photoRef = useRef<HTMLImageElement>(null)
   const ghostRef = useRef<HTMLImageElement>(null)
   const punchRef = useRef<HTMLImageElement>(null)
   const flightRef = useRef<HTMLImageElement>(null)
   const profileRef = useRef<HTMLDivElement>(null)
   const outlineRef = useRef<SVGRectElement>(null)
-  const [assets, setAssets] = useState<{ photo: boolean; ghost: boolean; punch: boolean; flight: boolean } | null>(null)
-  const [helperPhase, setHelperPhase] = useState<HelperPhase>(() => isHelperPath() ? 'idle' : 'prompt')
+  const [photoReady, setPhotoReady] = useState<boolean | null>(null)
+  const [assets, setAssets] = useState<{ ghost: boolean; punch: boolean; flight: boolean } | null>(null)
+  const [helperPhase, setHelperPhase] = useState<HelperPhase>(() => preparingReturn || isHelperPath() ? 'idle' : 'prompt')
   const [focusHelper, setFocusHelper] = useState(false)
   const interactionLocked = helperPhase === 'summoning' || helperPhase === 'returning'
   const hasLanded = helperPhase === 'idle'
+
+  useEffect(() => {
+    if (helperPhase === 'returning') window.dispatchEvent(new Event('discard-prepared-album'))
+  }, [helperPhase])
 
   function changePhase(phase: HelperPhase) {
     if (phase === 'summoning') setFocusHelper(false)
@@ -56,6 +61,7 @@ function IndexHeader() {
   }
 
   useEffect(() => {
+    if (preparingReturn) return
     const onPopState = () => {
       if (isHelperPath() && helperPhase === 'prompt' && assets?.ghost !== false) {
         setHelperPhase('idle')
@@ -67,7 +73,7 @@ function IndexHeader() {
 
     window.addEventListener('popstate', onPopState)
     return () => window.removeEventListener('popstate', onPopState)
-  }, [helperPhase, assets?.ghost])
+  }, [helperPhase, assets?.ghost, preparingReturn])
 
   useLayoutEffect(() => {
     if (!interactionLocked) return
@@ -106,20 +112,22 @@ function IndexHeader() {
 
     void Promise.allSettled([
       document.fonts.load(`700 2em ${fonts.getPropertyValue('--font-heading')}`, heading),
+      photo.decode(),
+    ]).then(([, result]) => { if (active) setPhotoReady(result.status === 'fulfilled') })
+
+    void Promise.allSettled([
       document.fonts.load('400 1em "The Last Shuriken"'),
       document.fonts.load('400 1em "Bubble Sans"'),
-      photo.decode(),
       ghost.decode(),
       punch.decode(),
       flight.decode(),
-    ]).then(([,,, photoResult, ghostResult, punchResult, flightResult]) => {
+    ]).then(([,, ghostResult, punchResult, flightResult]) => {
       if (active) {
         if (ghostResult.status === 'rejected' && isHelperPath()) {
           window.history.replaceState(null, '', indexPath + window.location.search)
           setHelperPhase('prompt')
         }
         setAssets({
-          photo: photoResult.status === 'fulfilled',
           ghost: ghostResult.status === 'fulfilled',
           punch: punchResult.status === 'fulfilled',
           flight: flightResult.status === 'fulfilled',
@@ -133,7 +141,8 @@ function IndexHeader() {
   }, [])
 
   return (
-    <header className={styles.header} data-loading={assets === null} data-landed={hasLanded} inert={interactionLocked}>
+    <header className={styles.header} data-loading={hasLanded ? assets === null : photoReady === null}
+      data-actor-loading={assets === null} data-landed={hasLanded} inert={interactionLocked}>
       {assets && hasLanded && (
         <button type="button" className={`helperTypography ${styles.backButton}`} onClick={(event) => {
           setFocusHelper(event.detail === 0)
@@ -161,11 +170,13 @@ function IndexHeader() {
             strokeDashoffset="1"
           />
         </svg>
-        {assets?.photo !== false && (
+        {photoReady !== false && (
           <img
             ref={photoRef}
             className={styles.photo}
             src={`${import.meta.env.BASE_URL}pf.webp`}
+            srcSet={`${import.meta.env.BASE_URL}pf-352.webp 352w, ${import.meta.env.BASE_URL}pf.webp 1000w`}
+            sizes="clamp(5.1rem, 15vw, 6.9rem)"
             alt={`Portrait of ${heading}`}
             width={1000}
             height={1000}
@@ -185,6 +196,7 @@ function IndexHeader() {
       </div>
       {assets?.ghost !== false && (
         <HelperGhost
+          preparingReturn={preparingReturn}
           ghostRef={ghostRef}
           punchRef={punchRef}
           flightRef={flightRef}
@@ -210,26 +222,46 @@ if (!container) {
 const root = createRoot(container)
 const currentSection = () => location.pathname.match(/\/(about|projects)(?:\.html)?\/?$/)?.[1]
 let section = currentSection()
+let headerVisit = 0
 
-function renderPage(arrival = false, prepare = false, foldingIn = false) {
+type PageOptions = { arrival?: boolean; prepareAbout?: boolean; foldingIn?: boolean; prepareAlbum?: boolean; prepareHelper?: boolean }
+function renderPage({arrival = false, prepareAbout = false, foldingIn = false, prepareAlbum = false, prepareHelper = false}: PageOptions = {}) {
   section = currentSection()
   document.title = section === 'about' ? 'What I Do | dopenclean' : section === 'projects' ? 'Projects | dopenclean' : 'dopenclean'
   root.render(<StrictMode>
-    {(!section || foldingIn) && <div hidden={foldingIn}><IndexHeader /></div>}
-    {(section === 'about' || prepare) && <div data-preparing-about={prepare || undefined} inert={prepare}>
-      <About fromHelper={arrival || prepare} />
+    {(!section || foldingIn || prepareHelper) && <div key={headerVisit} hidden={foldingIn} className={prepareHelper ? styles.preparingHelper : undefined}
+      data-preparing-helper={prepareHelper || undefined} aria-hidden={prepareHelper || undefined} inert={prepareHelper}>
+      <IndexHeader preparingReturn={prepareHelper} />
     </div>}
-    {section === 'projects' && <Projects />}
+    {(section === 'about' || prepareAbout) && <div data-preparing-about={prepareAbout || undefined} inert={prepareAbout}>
+      <About fromHelper={arrival || prepareAbout} />
+    </div>}
+    {(section === 'projects' || prepareAlbum) && <Projects preparing={prepareAlbum} />}
   </StrictMode>)
 }
 
-window.addEventListener('prepare-about', () => renderPage(false, true))
-window.addEventListener('scene-navigation', event => renderPage(true, false, (event as CustomEvent).detail?.foldingIn))
+window.addEventListener('prepare-about', () => renderPage({prepareAbout:true}))
+window.addEventListener('prepare-album', () => {
+  if (isHelperPath() && !section) renderPage({prepareAlbum:true})
+})
+window.addEventListener('prepare-helper-return', () => {
+  if (section === 'projects' && !container.inert) renderPage({prepareHelper:true})
+})
+window.addEventListener('discard-helper-return', () => {
+  if (section === 'projects' && container.querySelector('[data-preparing-helper]')) renderPage()
+})
+window.addEventListener('discard-prepared-album', () => {
+  if (!section && container.querySelector('[data-preparing-album]')) renderPage()
+})
+window.addEventListener('scene-navigation', event => renderPage({arrival:true, foldingIn:(event as CustomEvent).detail?.foldingIn}))
 // Release Helper's completed animation timelines after the last moving cel.
 window.addEventListener('project-fold-complete', () => {
   if (currentSection() === 'projects') renderPage()
 })
 window.addEventListener('popstate', () => {
+  // A history jump can skip Helper and land directly on the home prompt.
+  if (section && !currentSection() && !isHelperPath()) headerVisit++
+  if (!section && !isHelperPath() && container.querySelector('[data-preparing-album]')) renderPage()
   if (section && isHelperPath() && !container.inert) {
     const back = container.querySelector<HTMLAnchorElement>('a[data-scene-back]')
     if (back && !back.closest('[hidden]')) {

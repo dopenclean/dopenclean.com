@@ -13,21 +13,32 @@ const nib = [
   [lilac,new Path2D('M19 -4Q9 -9 1 -8L8 -4 -4 2Q7 1 19 -4Z')],
 ] as const
 
-// A moving brush leaves a broad belly and two fine ends along its path.
+const segments = 26
+const taper = Float64Array.from({length:segments+1}, (_,i) => Math.sin(Math.PI*i/segments)**.8)
+const brushX = new Float64Array(segments+1), brushY = new Float64Array(segments+1)
+const backX = new Float64Array(segments+1), backY = new Float64Array(segments+1)
+const glint = new Path2D('M0 -14Q2 -2 14 0Q2 2 0 14Q-2 2 -14 0Q-2 -2 0 -14Z')
+
+// Draw one edge and retain the opposite edge for the return stroke.
 function brush(ctx: CanvasRenderingContext2D, sample: (t: number) => Point, width: number, ink: string) {
-  const points = Array.from({ length: 27 }, (_, i) => sample(i / 26))
-  const path = new Path2D()
-  const edge = points.map((p, i) => {
-    const a = points[Math.max(0, i - 1)], b = points[Math.min(26, i + 1)]
-    const length = Math.hypot(b.x-a.x, b.y-a.y) || 1
-    const weight = width * Math.sin(Math.PI * i / 26) ** .8 / length
-    return { x: (a.y-b.y)*weight, y: (b.x-a.x)*weight }
-  })
-  points.forEach((p,i) => path.lineTo(p.x+edge[i].x,p.y+edge[i].y))
-  for (let i=26; i>=0; i--) path.lineTo(points[i].x-edge[i].x,points[i].y-edge[i].y)
-  path.closePath()
+  for (let i=0; i<=segments; i++) {
+    const point = sample(i/segments)
+    brushX[i] = point.x
+    brushY[i] = point.y
+  }
+  ctx.beginPath()
+  for (let i=0; i<=segments; i++) {
+    const previous = Math.max(0,i-1), next = Math.min(segments,i+1)
+    const dx = brushX[next]-brushX[previous], dy = brushY[next]-brushY[previous]
+    const weight = width*taper[i]/(Math.hypot(dx,dy) || 1)
+    ctx.lineTo(brushX[i]-dy*weight, brushY[i]+dx*weight)
+    backX[i] = brushX[i]+dy*weight
+    backY[i] = brushY[i]-dx*weight
+  }
+  for (let i=segments; i>=0; i--) ctx.lineTo(backX[i],backY[i])
+  ctx.closePath()
   ctx.fillStyle = ink
-  ctx.fill(path)
+  ctx.fill()
 }
 
 export function violetEffects(layer: HTMLElement) {
@@ -126,6 +137,7 @@ export function violetEffects(layer: HTMLElement) {
   }
   function intake(tip: Point, t: number) {
     const envelope=Math.min(1,t/.15,(1-t)/.10)
+    if (envelope <= 0) return
     // Short inward-moving strokes collapse into the nib as each orbit closes.
     for (let i=0;i<8;i++) {
       const phase=(t*2.6+i*.382)%1
@@ -136,7 +148,6 @@ export function violetEffects(layer: HTMLElement) {
         return {x:tip.x+Math.cos(angle)*radius,y:tip.y+Math.sin(angle)*radius*.72}
       },size*(1.1+i%3)*Math.sin(phase*Math.PI)*envelope,i%2? violet:plum)
     }
-    if (envelope <= 0) return
     ctx.save()
     ctx.translate(tip.x,tip.y)
     const pulse = envelope * size * (1 + .11 * Math.sin(t * tau * 3))
@@ -148,7 +159,6 @@ export function violetEffects(layer: HTMLElement) {
     ctx.fillStyle=halo
     ctx.fillRect(-21,-21,42,42)
     ctx.rotate(-.28+t*.55)
-    const glint = new Path2D('M0 -14Q2 -2 14 0Q2 2 0 14Q-2 2 -14 0Q-2 -2 0 -14Z')
     ctx.fillStyle=violet
     ctx.fill(glint)
     ctx.scale(.68,.68)

@@ -10,14 +10,15 @@ const options = [
   ['desk', 'Order Management System', deskLogo],
 ] as const
 
-export function KdsSplit({view, onSelect}: {view: KdsView | null; onSelect: (view: KdsView) => void}) {
+export function KdsSplit({view, onSelect, deskPrepared}: {view: KdsView | null; onSelect: (view: KdsView) => void; deskPrepared: boolean}) {
   if (view === 'storefront') return <Storefront/>
-  if (view === 'desk') return <KdsDesk/>
-  return <section className="kds-split" aria-label="KDS projects">
+  return <>{!view && <section className="kds-split" aria-label="KDS projects">
     <h1 tabIndex={-1} className="kds-title">KDS</h1>
     <div className="kds-pair">{options.map(([id,label,logo]) =>
       <button type="button" data-kds-choice={id} key={id} onClick={() => onSelect(id)}>
         <img src={logo} alt="" draggable={false}/><span>{label}</span>
       </button>)}</div>
-  </section>
+  </section>}
+    {(deskPrepared || view === 'desk') && <KdsDesk active={view === 'desk'}/>}
+  </>
 }

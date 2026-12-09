@@ -12,10 +12,29 @@ import kdsStorm from './kds-storm.svg?no-inline'
 export const kdsInkEcho = new Image()
 
 let assets: Promise<void> | undefined
+const stampAssets = new Map<string, Promise<void>>()
+export function prepareStampAssets(id?: string) {
+  if (id !== 'hyper-eater' && id !== 'kds-online-shop') return
+  const prepared = stampAssets.get(id)
+  if (prepared) return prepared
+  const base = import.meta.env.BASE_URL + 'projects/'
+  const sources = id === 'hyper-eater' ? [...ledgerArt, base+'hyper-eater-ripple.webp'] : [kdsStorm, base+'KDS_Desk.png']
+  const artwork = sources.map(src => {
+    const image = new Image()
+    image.src = src
+    return image.decode()
+  })
+  if (id === 'kds-online-shop') {
+    kdsInkEcho.src = import.meta.env.BASE_URL + 'projects/kds-ink-echo.png'
+    artwork.push(kdsInkEcho.decode())
+  }
+  const ready = Promise.allSettled(artwork).then(() => {})
+  stampAssets.set(id, ready)
+  return ready
+}
 export let projectAssetsReady = false
 export function prepareProjectAssets() {
   if (!assets) {
-    kdsInkEcho.src = import.meta.env.BASE_URL + 'projects/kds-ink-echo.png'
     const ghost = new Image()
     ghost.src = `${import.meta.env.BASE_URL}helper-cast.webp`
     const flight = new Image()
@@ -23,13 +42,12 @@ export function prepareProjectAssets() {
     flight.sizes = flightArt.sizes
     flight.srcset = flightArt.srcSet
     flight.src = flightArt.src
-    const artwork = [...projectCatalog.map(project=>project.logo), ...ledgerArt, kdsStorm,
-      import.meta.env.BASE_URL+'projects/hyper-eater-ripple.webp', import.meta.env.BASE_URL+'projects/KDS_Desk.png'].map(src => {
+    const artwork = projectCatalog.map(({logo:src}) => {
       const image = new Image()
       image.src = src
       return image.decode()
     })
-    assets = Promise.allSettled([...artwork, kdsInkEcho.decode(), ghost.decode(), flight.decode(), document.fonts.load('1em "The Last Shuriken"'),
+    assets = Promise.allSettled([...artwork, ghost.decode(), flight.decode(), document.fonts.load('1em "The Last Shuriken"'),
       document.fonts.load('1em "Bubble Sans"')]).then(() => { projectAssetsReady = true })
   }
   return assets
@@ -77,9 +95,12 @@ export async function projectScene(ghost: HTMLElement, target: HTMLElement, url:
     })
   }
   try {
-    await prepareProjectAssets()
-    if (stop.signal.aborted) return
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) { navigate(false); return }
+    const ready = prepareProjectAssets()
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      await ready
+      if (!stop.signal.aborted) navigate(false)
+      return
+    }
     const start = ghost.getBoundingClientRect()
     const box = target.getBoundingClientRect()
     const hit = new DOMPoint(box.left+box.width*.5,box.top+box.height*.5)
@@ -97,7 +118,15 @@ export async function projectScene(ghost: HTMLElement, target: HTMLElement, url:
     const wand=grip.querySelector<SVGGElement>('g')!
     const art=grip.ownerSVGElement!
     ghost.style.visibility='hidden'
-    const originTip=()=>tipPoint.matrixTransform(wand.getScreenCTM()!)
+    const restingArt = art.getScreenCTM()!
+    const pivotX = left + width/2, pivotY = top + width/2
+    function castMatrix(x: number,y: number,roll: number,sx=1,sy=sx) {
+      return new DOMMatrix().translateSelf(pivotX+x,pivotY+y).rotateSelf(roll)
+        .scaleSelf(sx,sy).translateSelf(-pivotX,-pivotY).multiplySelf(restingArt)
+    }
+    function nib(matrix: DOMMatrix, x: number, y: number, angle: number) {
+      return tipPoint.matrixTransform(matrix.translate(x,y).rotate(angle))
+    }
     function pose(shape: typeof readyPose, angle: number) {
       arm.setAttribute('d',shape.outline)
       grip.setAttribute('transform',`translate(${shape.x} ${shape.y})`)
@@ -108,10 +137,11 @@ export async function projectScene(ghost: HTMLElement, target: HTMLElement, url:
       actor.style.transform=`translate(${x}px,${y}px) rotate(${roll}deg) scale(${sx},${sy})`
     }
     if (opening) {
+      if (!root.querySelector('[data-preparing-album]')) window.dispatchEvent(new Event('prepare-album'))
       const side = hit.x >= left+width/2 ? 1 : -1
       const windupAngle=side===1?300:211
       const release=throwFrames[1]
-      let launch = originTip()
+      let launch = nib(restingArt,readyPose.x,readyPose.y,readyPose.angle)
       let aimed = windupAngle
       let fired = false
       const flightMs=270
@@ -126,20 +156,24 @@ export async function projectScene(ghost: HTMLElement, target: HTMLElement, url:
           const gather=smooth(clamp(ms/300))
           const whip=clamp((ms-315)/(releaseMs-315))
           const swing=smooth(whip)
-          body(side*(-7*gather+15*swing),5*gather-8*swing,side*(-12*gather+23*swing),1+.05*swing,1-.045*gather)
+          const motion = [side*(-7*gather+15*swing),5*gather-8*swing,side*(-12*gather+23*swing),1+.05*swing,1-.045*gather] as const
+          body(...motion)
+          const matrix = castMatrix(...motion)
           const shape=whip<.24?readyPose:whip<.61?throwFrames[0]:release
-          const aim=hit.matrixTransform(art.getScreenCTM()!.inverse())
+          const aim=hit.matrixTransform(matrix.inverse())
           aimed=Math.atan2(aim.y-release.y,aim.x-release.x)*180/Math.PI+90
           const turn=(aimed-windupAngle+540)%360-180
-          pose(shape,mix(readyPose.angle,windupAngle,gather)+turn*swing)
-          fx.charge(originTip(),clamp(ms/330))
+          const angle = mix(readyPose.angle,windupAngle,gather)+turn*swing
+          pose(shape,angle)
+          fx.charge(nib(matrix,shape.x,shape.y,angle),clamp(ms/330))
         } else {
           if (!fired) {
             body(side*8,-3,side*11,1.05,.955)
-            const aim=hit.matrixTransform(art.getScreenCTM()!.inverse())
+            const matrix = castMatrix(side*8,-3,side*11,1.05,.955)
+            const aim=hit.matrixTransform(matrix.inverse())
             aimed=Math.atan2(aim.y-release.y,aim.x-release.x)*180/Math.PI+90
             pose(release,aimed)
-            launch=originTip()
+            launch=nib(matrix,release.x,release.y,aimed)
             fired=true
           }
           const travel=clamp((ms-releaseMs)/flightMs)
@@ -166,6 +200,7 @@ export async function projectScene(ghost: HTMLElement, target: HTMLElement, url:
           }
         }
       })
+      await ready
       if (stop.signal.aborted) return
       navigate(false)
       const paper=root.querySelector<HTMLElement>('.project-paper')!
@@ -178,7 +213,7 @@ export async function projectScene(ghost: HTMLElement, target: HTMLElement, url:
       const paperY=hit.y-(heading.top-paperBox.top+heading.height*.5)*scale
       const endWidth=guide.offsetWidth
       guide.style.visibility='hidden'
-      album=foldedAlbum(paper,overlay)
+      album=foldedAlbum(paper)
       const flyingArt = new Image()
       flyingArt.className = 'project-flight-art'
       const flightImage = ghostImage('flight')
@@ -268,7 +303,7 @@ export async function projectScene(ghost: HTMLElement, target: HTMLElement, url:
       })
     } else {
       const back=root.querySelector<HTMLElement>('.project-back')
-      album=foldedAlbum(target,overlay,true)
+      album=foldedAlbum(target,true)
       if (back) animations.push(back.animate([
         {transform:'translateX(0)'},{transform:'translateX(calc(-100% - 1.2rem))'}
       ],{duration:230,fill:'both',easing:'ease-in'}))
@@ -283,7 +318,8 @@ export async function projectScene(ghost: HTMLElement, target: HTMLElement, url:
         actor.dataset.extended=String(brace>.05)
         grip.setAttribute('transform',`translate(${readyPose.x+dx} ${readyPose.y+dy})`)
         arm.setAttribute('d',`M173 264Q${162+dx*.4} ${299+dy} ${147+dx} ${321+dy}c-14 1-24 13-23 25c1 15 12 26 27 26q16 0 24-19Q${194+dx*.35} 341 205 326`)
-        const mouth=originTip()
+        const matrix = castMatrix(-6*brace-3*tension,-3*brace,6-9*brace)
+        const mouth=nib(matrix,readyPose.x+dx,readyPose.y+dy,albumWandAngle+30*brace)
         album!.absorb(mouth,clamp((t-.22)/.67))
         fx.clear()
         fx.intake(mouth,t)

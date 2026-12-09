@@ -47,7 +47,7 @@ function getGhostLanding(slot: HTMLDivElement, stage: HTMLDivElement) {
 
 export function HelperGhost({
   ghostRef, punchRef, flightRef, profileRef, outlineRef,
-  punchAvailable, flightAvailable, focusTrigger, phase, onPhaseChange,
+  punchAvailable, flightAvailable, focusTrigger, phase, onPhaseChange, preparingReturn,
 }: {
   ghostRef: RefObject<HTMLImageElement | null>
   punchRef: RefObject<HTMLImageElement | null>
@@ -57,6 +57,7 @@ export function HelperGhost({
   punchAvailable: boolean
   flightAvailable: boolean
   focusTrigger: boolean
+  preparingReturn: boolean
   phase: HelperPhase
   onPhaseChange: (phase: HelperPhase) => void
 }) {
@@ -72,13 +73,13 @@ export function HelperGhost({
   const palmRef = useRef<SVGSVGElement>(null)
   const [wandHeld, setWandHeld] = useState(false)
   const replayFromAbout = history.state?.replaySpell === true && document.querySelector('.scene-transition') !== null
-  const [enteringFromAbout, setEnteringFromAbout] = useState(replayFromAbout)
+  const [enteringFromAbout, setEnteringFromAbout] = useState(replayFromAbout || preparingReturn)
   const focusOnReveal = useRef(false)
-  const settledVisit = useRef(phase === 'idle' && !replayFromAbout)
+  const settledVisit = useRef(phase === 'idle' && !replayFromAbout && !preparingReturn)
   const { contextSafe } = useGSAP({ scope: rootRef })
 
   useEffect(() => {
-    if (!enteringFromAbout) return
+    if (!enteringFromAbout || preparingReturn) return
     if (history.state?.projectReturn && document.querySelector('.project-transition[data-returning]')) {
       const landed = () => setEnteringFromAbout(false)
       window.addEventListener('project-landing-complete', landed, { once: true })
@@ -86,7 +87,7 @@ export function HelperGhost({
     }
     const timer = window.setTimeout(() => setEnteringFromAbout(false), 440)
     return () => window.clearTimeout(timer)
-  }, [enteringFromAbout])
+  }, [enteringFromAbout, preparingReturn])
 
   useEffect(() => {
     if (focusTrigger && phase === 'prompt') triggerRef.current?.focus({ preventScroll: true })
@@ -234,7 +235,7 @@ export function HelperGhost({
 
   return (
     <div ref={rootRef} className={styles.helper} data-helper-phase={phase}
-      data-about-arrival={enteringFromAbout && !history.state?.projectReturn} style={artworkStyles}>
+      data-about-arrival={enteringFromAbout && !preparingReturn && !history.state?.projectReturn} style={artworkStyles}>
       <div className={styles.helperAnchor}>
         <button
           ref={triggerRef}
@@ -282,7 +283,9 @@ export function HelperGhost({
               </div>
             </div>
           </div>
-          <HelperSpell active={phase === 'idle' && !enteringFromAbout} settled={settledVisit.current} heldPose={heldPoseRef} onWandHeld={setWandHeld} />
+          <HelperSpell active={phase === 'idle' && !enteringFromAbout} settled={settledVisit.current}
+            prepare={phase === 'prompt' || preparingReturn || (enteringFromAbout && history.state?.projectReturn === true)}
+            summoning={phase === 'summoning'} heldPose={heldPoseRef} onWandHeld={setWandHeld} />
         </div>
         {(phase === 'prompt' || phase === 'summoning') && <FireEffects effectsRef={effectsRef} />}
       </div>

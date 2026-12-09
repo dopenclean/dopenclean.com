@@ -91,9 +91,11 @@ export function GhostWithWand({ grip, wand, arm, electricArt, atReady = false, a
   </>
 }
 
-export function HelperSpell({ active, settled, heldPose, onWandHeld }: {
+export function HelperSpell({ active, settled, prepare, summoning, heldPose, onWandHeld }: {
   active: boolean
   settled: boolean
+  prepare: boolean
+  summoning: boolean
   heldPose: RefObject<HTMLDivElement | null>
   onWandHeld: (held: boolean) => void
 }) {
@@ -104,20 +106,50 @@ export function HelperSpell({ active, settled, heldPose, onWandHeld }: {
   const orbColor = useId()
   const [asset, setAsset] = useState<'loading' | 'ready' | 'failed'>('loading')
   const [ready, setReady] = useState(false)
+  const [preparedSize, setPreparedSize] = useState('')
+  const sequence = useRef<gsap.core.Timeline | null>(null)
+  const sizeKey = innerWidth + 'x' + innerHeight
+  const build = active || ((prepare || summoning) && preparedSize === sizeKey)
+  const showSettled = active && settled
+
+  useEffect(() => {
+    if (!prepare || asset !== 'ready' || matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    let cancelled = false
+    const measureWhenReady = async () => {
+      await Promise.all([document.fonts.load('1em "The Last Shuriken"'), document.fonts.load('1em "Bubble Sans"')]).catch(() => {})
+      if (!cancelled) setPreparedSize(innerWidth + 'x' + innerHeight)
+    }
+    const idle = window.requestIdleCallback?.(measureWhenReady)
+    const timer = idle === undefined ? window.setTimeout(measureWhenReady,150) : undefined
+    window.addEventListener('resize',measureWhenReady)
+    return () => {
+      cancelled = true
+      if (idle !== undefined) window.cancelIdleCallback(idle)
+      window.clearTimeout(timer)
+      window.removeEventListener('resize',measureWhenReady)
+    }
+  }, [prepare,asset])
 
   useEffect(() => {
     if (!active || !ready) return
-    if (typeof window.requestIdleCallback === 'function') {
-      const idle = window.requestIdleCallback(() => { void prepareProjectAssets() })
-      return () => window.cancelIdleCallback(idle)
+    let activeVisit = true
+    async function warmAlbum() {
+      await prepareProjectAssets()
+      if (activeVisit && !document.getElementById('root')?.inert) {
+        window.dispatchEvent(new Event('prepare-album'))
+      }
     }
-    const timer = window.setTimeout(() => { void prepareProjectAssets() }, 250)
-    return () => window.clearTimeout(timer)
+    if (typeof window.requestIdleCallback === 'function') {
+      const idle = window.requestIdleCallback(warmAlbum)
+      return () => { activeVisit = false; window.cancelIdleCallback(idle) }
+    }
+    const timer = window.setTimeout(warmAlbum, 250)
+    return () => { activeVisit = false; window.clearTimeout(timer) }
   }, [active, ready])
 
   useGSAP(() => {
     setReady(false)
-    if (!active || !root.current || !heldPose.current || asset === 'loading') return
+    if (!build || !root.current || !heldPose.current || asset === 'loading') return
     const panel = root.current
     const links = Array.from(panel.querySelectorAll('a'))
     const caster = panel.querySelector('[data-caster]')!
@@ -126,15 +158,18 @@ export function HelperSpell({ active, settled, heldPose, onWandHeld }: {
     const shock = panel.querySelector('[data-shock]')!
     const smoke = panel.querySelectorAll('[data-puff]')
     const fragments = panel.querySelectorAll('[data-fleck]')
-    if (settled || asset === 'failed' || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    if (showSettled || asset === 'failed' || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       onWandHeld(asset === 'ready')
       gsap.set(links, { autoAlpha: 1 })
       setReady(true)
       return
     }
+    const scene = panel.parentElement!
+    if (!active) scene.dataset.measureCast = ''
     const pose = heldPose.current.getBoundingClientRect()
     const box = panel.getBoundingClientRect()
     const rows = links.map(link => link.getBoundingClientRect())
+    delete scene.dataset.measureCast
     const size = pose.width
     const x = pose.left + size / 2 - box.left - box.width / 2
     const y = pose.top + size / 2 - box.top - box.height / 2
@@ -143,7 +178,8 @@ export function HelperSpell({ active, settled, heldPose, onWandHeld }: {
     const releaseTip = wandTip(releasePose, 5, size)
     const tipX = x + 4 + releaseTip.x
     const tipY = y + releaseTip.y
-    const tl = gsap.timeline()
+    const tl = gsap.timeline({paused:true})
+    sequence.current = tl
     tl.set(caster, { width: size, height: size, xPercent: -50, yPercent: -50, x, y, autoAlpha: 1 })
       .set(panel, { attr: { 'data-casting': 'true' } }, 0)
       .call(() => onWandHeld(true), [], 0)
@@ -225,10 +261,15 @@ export function HelperSpell({ active, settled, heldPose, onWandHeld }: {
         .set(link, { visibility: 'visible' }, at + 0.28)
     })
     return () => {
+      sequence.current = null
       puffAnimations.forEach(animation => animation.cancel())
       smoke.forEach(puff => (puff as HTMLElement).style.removeProperty('visibility'))
     }
-  }, { scope: root, dependencies: [active, asset, settled, heldPose, onWandHeld], revertOnUpdate: true })
+  }, { scope: root, dependencies: [build, asset, showSettled, sizeKey, heldPose, onWandHeld], revertOnUpdate: true })
+
+  useGSAP(() => {
+    if (active) sequence.current?.play()
+  }, {scope:root, dependencies:[active,build,asset,showSettled,sizeKey]})
 
   return <div ref={root} className={`helperTypography ${styles.spellPanel}`} hidden={!active}>
     <div data-caster="" data-wand-art="" aria-hidden="true">

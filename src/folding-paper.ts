@@ -1,7 +1,6 @@
 // Three printed panels share two hinges. The position of a hinge is the
 // projected end of the preceding panel, so the artwork stays joined mid-fold.
-export function foldedAlbum(paper: HTMLElement, overlay: HTMLElement, absorbing = false) {
-  const bounds = paper.getBoundingClientRect()
+function buildFold(paper: HTMLElement, bounds: DOMRect, absorbing: boolean) {
   const stampBounds = Array.from(paper.querySelectorAll('.project-stamp'), stamp => stamp.getBoundingClientRect())
   const topOfRow = (index: number) => stampBounds[index].top - bounds.top - 6
   const cuts = absorbing
@@ -38,9 +37,28 @@ export function foldedAlbum(paper: HTMLElement, overlay: HTMLElement, absorbing 
     sheet.append(piece)
     return {piece,shade,top,height:cuts[i+1]-top}
   })
-  overlay.prepend(sheet)
-  paper.style.visibility='hidden'
+  const stage = document.createElement('div')
+  stage.className = 'album-fold-stage'
+  stage.inert = true
+  stage.setAttribute('aria-hidden','true')
+  stage.append(sheet)
   return {
+    width: bounds.width, height: bounds.height, viewportWidth: innerWidth, absorbing,
+    prime() {
+      // Keep the three hinges (or eight curl strips) on screen at print size
+      // so Chrome can rasterize them before the first moving exposure.
+      sheet.style.transform = `translate(${bounds.left}px,${bounds.top}px)`
+      panels.forEach(({piece,top}) => { piece.style.transform = `translateY(${top}px)` })
+      document.body.append(stage)
+    },
+    mount(currentBounds: DOMRect) {
+      bounds = currentBounds
+      if (!stage.isConnected) document.body.append(stage)
+      sheet.style.transform = ''
+      stage.dataset.playing = ''
+      paper.style.visibility='hidden'
+    },
+    discard() { stage.remove() },
     draw(flat: number, x: number, y: number, scale: number, tilt: number) {
       sheet.style.transform=`translate(${x}px,${y}px) rotate(${tilt}deg) scale(${scale})`
       let hingeX=0, hingeY=0
@@ -85,6 +103,33 @@ export function foldedAlbum(paper: HTMLElement, overlay: HTMLElement, absorbing 
         shade.style.opacity=String(upper.shade)
       })
     },
-    remove() {sheet.remove(); paper.style.visibility=''},
+    remove() {stage.remove(); paper.style.visibility=''},
   }
+}
+
+const prepared = new WeakMap<HTMLElement, ReturnType<typeof buildFold>>()
+
+export function prepareFold(paper: HTMLElement, absorbing: boolean) {
+  const fold = buildFold(paper, paper.getBoundingClientRect(), absorbing)
+  prepared.get(paper)?.discard()
+  prepared.set(paper, fold)
+  fold.prime()
+  // A synchronous route handoff can consume the staged print in this turn.
+  return () => queueMicrotask(() => {
+    if (prepared.get(paper) !== fold) return
+    prepared.delete(paper)
+    fold.discard()
+  })
+}
+
+export function foldedAlbum(paper: HTMLElement, absorbing = false) {
+  const bounds = paper.getBoundingClientRect()
+  const cached = prepared.get(paper)
+  const fold = cached && cached.absorbing === absorbing && cached.width === bounds.width &&
+    cached.height === bounds.height && cached.viewportWidth === innerWidth
+    ? cached : buildFold(paper, bounds, absorbing)
+  prepared.delete(paper)
+  if (cached && cached !== fold) cached.discard()
+  fold.mount(bounds)
+  return fold
 }
