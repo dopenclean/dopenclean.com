@@ -6,6 +6,8 @@ Helper smoke puffs share one piece of artwork, and Ghost's flight and punch pose
 
 Interactive elements use the portfolio's own touch feedback across all routes. Keyboard navigation retains visible focus.
 
+Browser Back and the visible Back links share the album's paper return and the What I Do lens break. A Desk exhibit occupies its own history entry so Back closes the image before leaving Desk.
+
 All four page entries use a white code glyph on a dark tab icon. Phone transitions render their effect canvases at up to 1.25 pixels per CSS pixel, and the KDS album breaks into fewer dust cells on narrow touchscreens.
 
 The owner likes the **index-to-Helper sequence** and explicitly loves the **settled What I Do manga spread**. Use the opening sequence as the motion reference and preserve the spread as the destination. The newest review is **Projects**. The album uses the four supplied app logos, violet ink magic, and same-route reading. Build each case study individually when the owner supplies its story and screenshots.
@@ -304,3 +306,7 @@ Checked the held grip, moving swing, impact and settlement at 320 and 1280 px. C
 Profiled first and repeat trips in both directions on a 390 px touch viewport with 3x pixel density and 4x CPU throttling, from tap through settlement. The live gold entry peaked at 67 ms. In local production traces, laying out the ledger under the wave took about 80 ms and coincided with a 133 ms frame. After idle preparation the first gold entry peaked at 33 ms, its return at 17 ms and repeat trips at about 18 ms. The full route run peaked at 33 ms entering Helper, 67 ms entering the KDS menu and 100 ms on a repeat Desk return. Separate cold Desk checks varied, with a worst observed entry frame of 134 ms, down from 267 ms in the initial local trace. Route setup still occasionally exceeds the 33 ms threshold.
 
 The production build passed. Checked the wand tip against the drawn bolt across 87 samples within one CSS pixel. Confirmed that entering Desk requests none of the five exhibits, that each exhibit opens and returns focus, and that the storefront plays, pauses and returns to the menu. Checked ledger reuse, Back navigation, focus, scrolling and horizontal fit at 320, 768 and 1366 px. Reduced-motion navigation was also checked. Frame times are from emulation. Physical phone playback and owner review remain pending.
+
+**2026-12-09 | Native Back through the portfolio.** The owner requested the on-screen Back animation when using a phone’s system Back button or back gesture. Projects now draws the album into the wand on a committed browser traversal, and What I Do breaks the lens. Both reuse the visited Helper entry. Desk exhibits zoom closed on Back and reopen on Forward.
+
+Checked the production build at 360 px with touch, 3x pixel density and 4x CPU throttling. For the Projects round trip, the first entry and native return peaked at 67 and 50 ms. Repeat entry and the on-screen return peaked at 33 and 34 ms. The longest return interval was near album setup, about 108 ms after Back. Both What I Do round trips peaked at 17 ms. Checked horizontal fit, history length, exhibit Back, Forward and Close, and reduced-motion navigation through both KDS branches, the album, Helper and Home. Physical phone gesture playback and owner review remain pending.

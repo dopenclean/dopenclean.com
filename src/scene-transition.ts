@@ -1,4 +1,5 @@
 import { effectPixelRatio } from './draw-frames'
+import { commitScene } from './scene-history'
 import './scene-transition.css'
 import { drawFrames } from './draw-frames'
 import { breakLens } from './lens-break'
@@ -98,8 +99,14 @@ export async function castBetweenScenes(
   direction: 'about' | 'helper',
 ) {
   const url = new URL(destination, location.href)
+  const startUrl = location.href
+  function enter() {
+    if (location.href !== startUrl) throw new Error('Scene navigation interrupted')
+    commitScene(url, direction === 'helper', direction === 'helper')
+    window.dispatchEvent(new Event('scene-navigation'))
+  }
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
-    location.assign(url)
+    enter()
     return
   }
 
@@ -109,10 +116,6 @@ export async function castBetweenScenes(
   layer.setAttribute('aria-hidden', 'true')
   document.body.append(layer)
   page.inert = true
-  function enter() {
-    history.pushState({ replaySpell: direction === 'helper' }, '', url)
-    window.dispatchEvent(new Event('scene-navigation'))
-  }
   try {
     if (direction === 'helper') {
       await shootAtCamera(ghost, layer, enter)
@@ -122,7 +125,7 @@ export async function castBetweenScenes(
     const wand = grip?.querySelector<SVGGElement>('g')
     const matrix = grip?.getScreenCTM()
     if (!wand || !matrix) {
-      location.assign(url)
+      enter()
       return
     }
 
@@ -154,7 +157,7 @@ export async function castBetweenScenes(
     ], { duration: 220, fill: 'forwards' }).finished
     await smokeIntoAbout(layer, orb, tip, ghost, target, enter)
   } catch {
-    location.assign(url)
+    if (location.href === startUrl) enter()
   } finally {
     layer.remove()
     page.inert = false

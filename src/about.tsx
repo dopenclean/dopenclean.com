@@ -3,6 +3,7 @@ import './fonts.css'
 import './about.css'
 import { GhostWithWand } from './helper-spell'
 import { castBetweenScenes } from './scene-transition'
+import { traverseToHelper } from './scene-history'
 
 export function About({ fromHelper }: { fromHelper: boolean }) {
   const ghost = useRef<HTMLDivElement>(null)
@@ -24,9 +25,10 @@ export function About({ fromHelper }: { fromHelper: boolean }) {
 
   return (
     <main className="about helperTypography" data-from-helper={fromHelper} hidden={!ready}>
-      <a className="about-back" href={`${import.meta.env.BASE_URL}helper`} onClick={event => {
+      <a data-scene-back="" className="about-back" href={`${import.meta.env.BASE_URL}helper`} onClick={event => {
         if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
         event.preventDefault()
+        if (traverseToHelper()) return
         void castBetweenScenes(ghost.current!, copy.current!, event.currentTarget.href, 'helper')
       }}>← Back</a>
       <div className="manga-spread">

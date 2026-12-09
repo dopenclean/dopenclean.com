@@ -1,4 +1,5 @@
 import { prepareDesk } from './kds-desk'
+import { traverseToHelper } from './scene-history'
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { flushSync } from 'react-dom'
 import { GhostWithWand } from './helper-spell'
@@ -189,9 +190,10 @@ export function Projects() {
         display(undefined)
       }
     }}>{view ? '← KDS projects' : '← All projects'}</button> :
-      <a className="project-back" href={`${import.meta.env.BASE_URL}helper`} onClick={e=>{
+      <a data-scene-back="" className="project-back" href={`${import.meta.env.BASE_URL}helper`} onClick={e=>{
         if (e.ctrlKey || e.shiftKey || e.metaKey || e.altKey) return
         e.preventDefault()
+        if (traverseToHelper()) return
         void projectScene(ghost.current!,paper.current!,e.currentTarget.href,false)
       }}>← Back</a>}
     {project?.id === 'kds-online-shop' && !view && <BayLightning/>}

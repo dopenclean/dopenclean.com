@@ -1,4 +1,5 @@
 import { flushSync } from 'react-dom'
+import { commitScene } from './scene-history'
 import { ghostImage } from './ghost-image'
 import { albumWandAngle, readyPose, restingGrip, throwFrames } from './wand-poses'
 import { foldedAlbum } from './folding-paper'
@@ -58,7 +59,7 @@ export async function projectScene(ghost: HTMLElement, target: HTMLElement, url:
   const originalVisibility = ghost.style.visibility
   function navigate(replay: boolean) {
     const needsScrollReset = window.scrollX !== 0 || window.scrollY !== 0
-    history.pushState({replaySpell:replay, projectReturn:replay},'',url)
+    commitScene(url, !opening, replay, true)
     flushSync(()=>window.dispatchEvent(new CustomEvent('scene-navigation', {detail:{foldingIn:opening}})))
     if (needsScrollReset) window.scrollTo(0,0)
   }

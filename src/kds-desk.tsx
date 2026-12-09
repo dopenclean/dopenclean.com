@@ -92,7 +92,30 @@ export function KdsDesk() {
       trigger.current?.focus({preventScroll:true})
     }
   }, [selected])
-  async function openExhibit(exhibit: typeof exhibits[number], button: HTMLButtonElement) {
+  useLayoutEffect(() => {
+    function syncExhibit() {
+      pendingExhibit.current++
+      if (new URLSearchParams(location.search).get('view') !== 'desk') return
+      const exhibit = exhibits.find(item => item.id === history.state?.deskExhibit)
+      const button = exhibit && scene.current?.querySelector<HTMLButtonElement>('.oms-'+exhibit.id)
+      if (exhibit && button) {
+        if (closing.current) {
+          closing.current = false
+          dialog.current?.removeAttribute('data-closing')
+          if (opening.current) {
+            opening.current.onfinish = null
+            opening.current.updatePlaybackRate(1)
+            opening.current.play()
+          }
+        }
+        void openExhibit(exhibit, button, false)
+      } else if (dialog.current) dismiss()
+    }
+    syncExhibit()
+    window.addEventListener('popstate', syncExhibit)
+    return () => window.removeEventListener('popstate', syncExhibit)
+  }, [])
+  async function openExhibit(exhibit: typeof exhibits[number], button: HTMLButtonElement, push = true) {
     const request = ++pendingExhibit.current
     const image = new Image()
     image.src = asset(exhibit.file)
@@ -100,6 +123,7 @@ export function KdsDesk() {
     try {
       await image.decode()
       if (request !== pendingExhibit.current || !button.isConnected) return
+      if (push) history.pushState({...history.state, deskExhibit: exhibit.id}, '')
       trigger.current = button
       select(exhibit)
     } catch {
@@ -108,6 +132,10 @@ export function KdsDesk() {
   }
   function dismiss() {
     if (closing.current) return
+    if (history.state?.deskExhibit) {
+      history.back()
+      return
+    }
     closing.current = true
     const motion = opening.current
     if (!motion || !motion.currentTime) { select(null); return }

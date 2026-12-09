@@ -230,6 +230,13 @@ window.addEventListener('project-fold-complete', () => {
   if (currentSection() === 'projects') renderPage()
 })
 window.addEventListener('popstate', () => {
+  if (section && isHelperPath() && !container.inert) {
+    const back = container.querySelector<HTMLAnchorElement>('a[data-scene-back]')
+    if (back && !back.closest('[hidden]')) {
+      back.click()
+      return
+    }
+  }
   if (section !== currentSection()) renderPage()
 })
 renderPage()
