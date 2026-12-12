@@ -43,9 +43,13 @@ function passDeskWand(actor:ReturnType<typeof drawKdsBody>, elapsed:number, mirr
     phase(elapsed,472,541)*(1-phase(elapsed,632,795)))
 }
 
-export function deskCastArt(ctx:CanvasRenderingContext2D, opening:boolean, screen:HTMLElement,
-  frozen:HTMLElement, details:HTMLElement, thumb:HTMLImageElement, badge:DOMRect, square:Point,
-  ghost:HTMLElement, actor:ReturnType<typeof drawKdsBody>, start:Point, size:number, startAngle:number, curtains?:HTMLElement[]) {
+type DeskCastScene =
+  | { opening:true; screen:HTMLElement; frozen:HTMLElement; thumb:HTMLImageElement; badge:DOMRect; square:Point }
+  | { opening:false; screen:HTMLElement }
+
+export function deskCastArt(ctx:CanvasRenderingContext2D, scene:DeskCastScene, ghost:HTMLElement,
+  actor:ReturnType<typeof drawKdsBody>, start:Point, size:number, startAngle:number) {
+  const {opening,screen} = scene
   const width=innerWidth, height=innerHeight
   const cards = opening ? Array.from(screen.querySelectorAll<HTMLElement>('.oms-card')) : []
   const strikes = cards.map((card, i) => {
@@ -53,12 +57,12 @@ export function deskCastArt(ctx:CanvasRenderingContext2D, opening:boolean, scree
     return {card, target:center(icon.getBoundingClientRect()), delay:i*48}
   })
   for (const card of cards) card.style.opacity='0'
-  const logoStart = center(badge)
   // CSS places the live perch from the gallery layout, including the narrow layout.
   const burstAt = 1780
   const duration = opening ? extraLead+burstAt+800 : 1200
-  if (opening) details.style.opacity='0'
+  if (opening) screen.style.opacity='0'
   const nib=new DOMPoint(0,-218)
+  let aperture:Animation | undefined
   let origin:Point | undefined
   function discharge(age:number, source:Point) {
     for (const {card,target,delay} of strikes) {
@@ -97,6 +101,7 @@ export function deskCastArt(ctx:CanvasRenderingContext2D, opening:boolean, scree
     }
   }
   return {duration, impactAt:extraLead+640, clear() {
+    aperture?.cancel()
     for(const card of cards) for(const prop of ['transform','opacity']) card.style.removeProperty(prop)
   }, draw(elapsed:number, destination:Point, landingAngle:number) {
     const t=opening?Math.max(0,elapsed-extraLead):elapsed
@@ -135,7 +140,7 @@ export function deskCastArt(ctx:CanvasRenderingContext2D, opening:boolean, scree
         .translateSelf(hand.x,hand.y)
       let aimAngle=backswing
       if (opening && aim>0 && lift<1) {
-        const aimPoint=new DOMPoint(square.x,square.y).matrixTransform(gripMatrix.inverse())
+        const aimPoint=new DOMPoint(scene.square.x,scene.square.y).matrixTransform(gripMatrix.inverse())
         aimAngle=Math.atan2(aimPoint.x,-aimPoint.y)*180/Math.PI
       }
       const angle=opening?mix(mix(backswing,aimAngle,aim),0,lift):
@@ -145,21 +150,25 @@ export function deskCastArt(ctx:CanvasRenderingContext2D, opening:boolean, scree
       tip=nib.matrixTransform(gripMatrix.rotateSelf(rotation))
     }
     ghost.toggleAttribute('data-overhead',lift>.85)
-    if(curtains) {
+    if (!opening) {
       // Cut through the Desk at the wrist snap. The live bay is visible in the opening.
       if(t<310) return
       if(t>=961) {
-        if (!curtains[0].hidden) {
+        if (!screen.hasAttribute('data-cut-complete')) {
           ctx.clearRect(0,0,width,height)
-          for (const half of curtains) half.hidden=true
+          screen.setAttribute('data-cut-complete','')
         }
         return
       }
       if (!origin) {
         origin=tip
         const top=tip.x+tip.y*.55, bottom=top-height*.55
-        curtains[0].style.clipPath=`polygon(0 0, ${top+.5}px 0, ${bottom+.5}px 100%, 0 100%)`
-        curtains[1].style.clipPath=`polygon(${top}px 0, 100% 0, 100% 100%, ${bottom}px 100%)`
+        const span=Math.max(top,width-bottom)+48
+        // Two stationary regions share a zero-width bridge along the top edge.
+        const clip = (gap:number) => `polygon(0 0,${top-gap}px 0,${bottom-gap}px 100%,0 100%,0 0,100% 0,100% 100%,${bottom+gap}px 100%,${top+gap}px 0,100% 0)`
+        aperture = screen.animate([{clipPath:clip(0)},{clipPath:clip(span)}],
+          {delay:483,duration:478,easing:'cubic-bezier(.333333,0,.666667,1)',fill:'both'})
+        aperture.currentTime=t
       }
       ctx.clearRect(0,0,width,height)
       const cut=phase(t,310,505), open=phase(t,483,961)
@@ -167,13 +176,6 @@ export function deskCastArt(ctx:CanvasRenderingContext2D, opening:boolean, scree
       const span=Math.max(seamX(0),width-seamX(height))+48
       const gap=open*span
       const top=mix(origin.y,-4,cut), bottom=mix(origin.y,height+4,cut)
-      // The clips travel apart. The counter-motion holds every printed label in place.
-      curtains.forEach((half,i)=>{
-        const x=i ? gap : -gap
-        const face=half.firstElementChild as HTMLElement
-        half.style.transform=`translate3d(${x}px,0,0)`
-        face.style.transform=`translate3d(${-x}px,0,0)`
-      })
       if(open<1) {
         for(const side of [-1,1]) {
           const xAt=(y:number)=>seamX(y)+gap*side
@@ -190,9 +192,11 @@ export function deskCastArt(ctx:CanvasRenderingContext2D, opening:boolean, scree
       return
     }
     ctx.clearRect(0,0,width,height)
+    const {frozen,thumb,badge,square} = scene
+    const logoStart = center(badge)
     const hitAt=640
     frozen.style.opacity=String(1-phase(t,hitAt,935))
-    details.style.opacity=String(phase(t,1430,1600))
+    screen.style.opacity=String(phase(t,1430,1600))
     const morph=phase(t,hitAt,945)
     const catchUp=phase(t,880,1285)
     const charge=phase(t,1380,burstAt)

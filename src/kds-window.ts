@@ -1,4 +1,6 @@
 import { effectPixelRatio } from './draw-frames'
+import { playDeskReturn } from './desk-return'
+import { trackLanding } from './kds-landing'
 import { drawKdsBody, kdsArtMatrix } from './kds-body'
 import { drawKdsBolt } from './kds-discharge'
 import { deskCastArt } from './kds-desk-cast'
@@ -20,45 +22,28 @@ function hoverAngle(guide: HTMLElement) {
   return Math.atan2(matrix.b, matrix.a) * 180 / Math.PI
 }
 
-function trackLanding(guide: HTMLElement) {
-  const measured = center(guide.getBoundingClientRect())
-  const transform = getComputedStyle(guide).transform
-  const matrix = new DOMMatrixReadOnly(transform === 'none' ? undefined : transform)
-  const hover = guide.getAnimations().find(animation => animation instanceof CSSAnimation &&
-    (animation.animationName === 'kds-hover' || animation.animationName === 'oms-hover')) as CSSAnimation | undefined
-  const tilt = Math.atan2(matrix.b,matrix.a)*180/Math.PI
-  if (!hover) return () => ({point:measured, angle:tilt})
-  const menu = hover.animationName === 'kds-hover'
-  const duration = Number(hover.effect!.getComputedTiming().duration)
-  const clock = Number(document.timeline.currentTime)
-  const phase = Number(hover.currentTime)
-  // The idle keyframes move vertically and rotate about the centre. Sample the
-  // same cycle from its clock without measuring the hidden SVG on each frame.
-  return (now: number) => {
-    const cycle = ((phase + now - clock) % duration) / duration
-    const lift = (1 - Math.cos(2*Math.PI*cycle)) / 2
-    return {point:{x:measured.x, y:measured.y-matrix.f-(menu?7:4)*lift},
-      angle:menu ? 6-3*lift : 0}
-  }
-}
 function pin(el: HTMLElement, r: DOMRect) {
   Object.assign(el.style,{position:'absolute',left:r.left+'px',top:r.top+'px',width:r.width+'px',height:r.height+'px',margin:'0',boxSizing:'border-box'})
 }
 
-export function kdsBranchCast(guide: HTMLElement, opening: boolean, branch: KdsView, change: () => void, done: () => void) {
+export function kdsBranchCast(guide: HTMLElement, opening: boolean, branch: KdsView, change: () => void, done: () => void, destinationGuide: () => HTMLElement) {
   const main = guide.closest('main')!
   const desk = branch === 'desk'
+  if (desk && !opening) return playDeskReturn(guide,destinationGuide(),change,done)
   const surface = desk ? '.oms' : '.shop-screen'
   const old = main.querySelector<HTMLElement>(opening ? '.kds-split' : surface)!
   const oldRect = old.getBoundingClientRect()
   const choice = `[data-kds-choice="${branch}"] img`
   const departingBadge = opening ? old.querySelector(choice)!.getBoundingClientRect() : null
+  const start = center(guide.getBoundingClientRect())
+  const startAngle = hoverAngle(guide)
+  const size = guide.offsetWidth
   const film = document.createElement('div')
   film.className = 'kds-film kds-window-film helperTypography'
   film.setAttribute('aria-hidden','true')
   film.inert = true
   const sky = document.createElement('div')
-  sky.className = opening ? 'kds-departure-storm' : desk ? 'kds-departure-desk' : 'kds-departure-map'
+  sky.className = opening ? 'kds-departure-storm' : 'kds-departure-map'
   sky.style.inset = '0'
   film.append(sky)
   // A cloned video has no current frame. Hold the actual displayed frame through the return.
@@ -86,56 +71,43 @@ export function kdsBranchCast(guide: HTMLElement, opening: boolean, branch: KdsV
     pin(captions, originalCaptions.getBoundingClientRect())
     film.append(captions)
   }
-  const start = center(guide.getBoundingClientRect())
-  const startAngle = hoverAngle(guide)
-  const size = guide.offsetWidth
   const ghost = guide.cloneNode(true) as HTMLElement
   ghost.style.width = ghost.style.height = size+'px'
   Object.assign(ghost.style,{top:'0',left:'0',right:'auto',margin:'0',animation:'none',transformOrigin:'center'})
   const canvas = document.createElement('canvas')
   const dpr = effectPixelRatio(2)
   const width=innerWidth, height=innerHeight
-  canvas.width = Math.ceil(width*dpr); canvas.height = Math.ceil(height*dpr)
   const ctx = canvas.getContext('2d')!
+  canvas.width = Math.ceil(width*dpr); canvas.height = Math.ceil(height*dpr)
   ctx.scale(dpr,dpr)
-  let curtains: HTMLElement[] | undefined
-  if (desk && !opening) {
-    const face = sky
-    face.classList.add('desk-cut-face')
-    face.append(frozen)
-    curtains = [face,face.cloneNode(true)].map(content => {
-      const half = document.createElement('div')
-      half.className = 'desk-cut-half'
-      half.append(content)
-      film.append(half)
-      return half
-    })
-  } else {
-    film.append(frozen)
-  }
-  film.append(canvas,ghost)
+  film.append(frozen,canvas,ghost)
   main.inert = true
   main.setAttribute('data-window-cast','')
   change()
+  const targetGuide = destinationGuide()
+  const targetMain = targetGuide.closest('main')!
+  targetMain.inert = true
+  targetMain.setAttribute('data-window-cast','')
   const actor = drawKdsBody(ghost.querySelector('svg')!)
-  const thumb = (opening ? frozen : main).querySelector<HTMLImageElement>(choice)!
+  const thumb = (opening ? frozen : targetMain).querySelector<HTMLImageElement>(choice)!
   const badge = departingBadge ?? thumb.getBoundingClientRect()
   // The two KDS marks have the same square cut into the upper corner.
   const square = {x:badge.left+.807*badge.width, y:badge.top+.296*badge.height}
-  const screen = opening ? main.querySelector<HTMLElement>(surface)! : frozen
+  const screen = opening ? targetMain.querySelector<HTMLElement>(surface)! : frozen
   const bounds = opening ? screen.getBoundingClientRect() : oldRect
-  const details = main.querySelector<HTMLElement>(opening ? (desk ? '.oms' : '.shop-details') : '.kds-split')!
-  const landing = trackLanding(guide)
+  const details = targetMain.querySelector<HTMLElement>(opening ? (desk ? '.oms' : '.shop-details') : '.kds-split')!
+  const landing = trackLanding(targetGuide)
   const scrollStart = {x:scrollX, y:scrollY}
   let scrollOffset = {x:0, y:0}
   function readScroll() { scrollOffset = {x:scrollStart.x-scrollX, y:scrollStart.y-scrollY} }
   const phone = matchMedia('(max-width:36rem)').matches
   const street = {x: phone ? .51 : .53, y: phone ? .43 : .55}
-  const deskArt = desk ? deskCastArt(ctx, opening, screen, frozen, details, thumb, badge, square, ghost, actor, start, size, startAngle, curtains) : null
+  const deskArt = desk ? deskCastArt(ctx, {opening:true,screen,frozen,thumb,badge,square}, ghost, actor, start, size, startAngle) : null
   const capturePoint = center(bounds)
   let caughtAt: Point | undefined
   // All geometry comes from the two live pages. Insert the film after those reads.
   guide.style.visibility = 'hidden'
+  targetGuide.style.visibility = 'hidden'
   document.body.append(film)
   let frame = 0, closed = false
   const began = performance.now()
@@ -145,12 +117,16 @@ export function kdsBranchCast(guide: HTMLElement, opening: boolean, branch: KdsV
     cancelAnimationFrame(frame)
     deskArt?.clear()
     film.remove()
-    guide.style.removeProperty('visibility')
+    targetGuide.style.removeProperty('visibility')
+    if (guide !== targetGuide) guide.style.removeProperty('visibility')
     screen.style.removeProperty('transform')
     screen.style.removeProperty('clip-path')
     details.style.removeProperty('opacity')
-    main.inert = false
+    main.inert = desk && main !== targetMain
+    targetMain.inert = false
+    targetMain.removeAttribute('data-window-cast')
     main.removeAttribute('data-window-cast')
+    if (desk && opening) targetMain.dispatchEvent(new Event('kds-window-settled'))
     main.querySelector('video')?.dispatchEvent(new Event('window-open'))
     window.removeEventListener('resize',finish)
     window.removeEventListener('scroll',readScroll)

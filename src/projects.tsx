@@ -1,4 +1,4 @@
-import { prepareDesk } from './kds-desk'
+import { KdsDesk, prepareDesk } from './kds-desk'
 import { traverseToHelper } from './scene-history'
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { flushSync } from 'react-dom'
@@ -50,8 +50,10 @@ export function Projects({preparing = false}: {preparing?: boolean}) {
   const [ready,setReady] = useState(() => projectAssetsReady && !projectInHistory())
   const [project,selectProject] = useState(projectInHistory)
   const [view,setView] = useState(viewInHistory)
+  const displayedView = useRef(view)
   const pending = useRef(0)
   const ghost = useRef<HTMLDivElement>(null)
+  const deskGhost = useRef<HTMLDivElement>(null)
   const paper = useRef<HTMLDivElement>(null)
   const ledger = useRef<HTMLDivElement>(null)
   const [ledgerPrepared,setLedgerPrepared] = useState(false)
@@ -114,25 +116,29 @@ export function Projects({preparing = false}: {preparing?: boolean}) {
     const interrupted = !!finishMove.current
     finishMove.current?.()
     finishMove.current = undefined
+    const currentView = displayedView.current
     const id = (next || project)?.id ?? selectedStamp.current
     selectedStamp.current = id
     const activePaper = () => ledger.current && !ledger.current.inert ? ledger.current : paper.current
     const findPrint = () => activePaper()?.querySelector<HTMLElement>(`[data-print="${id}"]`)
     const source = findPrint()
     if (project?.id === next?.id) {
-      if (next?.id === 'kds-online-shop' && view !== nextView) {
+      if (next?.id === 'kds-online-shop' && currentView !== nextView) {
         const change = () => {
           const needsScrollReset = window.scrollX !== 0 || window.scrollY !== 0
+          displayedView.current = nextView
           flushSync(() => setView(nextView))
           if (needsScrollReset) window.scrollTo(0,0)
         }
         const focus = () => {
           finishMove.current = undefined
-          const selector = nextView ? 'h1' : `[data-kds-choice="${view}"]`
-          paper.current?.querySelector<HTMLElement>(selector)?.focus({preventScroll:true})
+          const selector = nextView ? 'h1' : `[data-kds-choice="${currentView}"]`
+          const container = nextView === 'desk' ? deskGhost.current?.closest('main') : paper.current
+          container?.querySelector<HTMLElement>(selector)?.focus({preventScroll:true})
         }
-        if (ghost.current && (view === null || nextView === null) && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
-          finishMove.current = kdsBranchCast(ghost.current, !!nextView, (nextView ?? view)!, change, focus)
+        if (ghost.current && (currentView === null || nextView === null) && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+          finishMove.current = kdsBranchCast(currentView === 'desk' ? deskGhost.current! : ghost.current, !!nextView, (nextView ?? currentView)!, change, focus,
+            () => nextView === 'desk' ? deskGhost.current! : ghost.current!)
         } else {
           change()
           focus()
@@ -149,6 +155,7 @@ export function Projects({preparing = false}: {preparing?: boolean}) {
     const changeSheet = () => {
       const targetY = next ? 0 : galleryScroll.current
       const needsScrollReset = window.scrollX !== 0 || window.scrollY !== targetY
+      displayedView.current = nextView
       flushSync(()=>{ selectProject(next); setView(nextView) })
       if (needsScrollReset) window.scrollTo(0,targetY)
       return findPrint()
@@ -189,41 +196,44 @@ export function Projects({preparing = false}: {preparing?: boolean}) {
     return ()=>window.removeEventListener('popstate',sync)
   },[project,view])
 
+  function back() {
+    pending.current++
+    if (view) {
+      if (history.state?.kdsView) history.back()
+      else {
+        const url = new URL(location.href)
+        url.searchParams.delete('view')
+        history.replaceState(history.state,'',url)
+        display(project)
+      }
+    } else if (history.state?.projectId) history.back()
+    else {
+      const url = new URL(location.href)
+      url.searchParams.delete('project')
+      history.replaceState(null,'',url)
+      display(undefined)
+    }
+  }
+
+  const deskOpen = view === 'desk'
   const albumReady = !project && projectAssetsReady
-  return <main className="project-page helperTypography" hidden={!ready && !albumReady} inert={preparing} aria-hidden={preparing || undefined} data-preparing-album={preparing || undefined} data-gold={goldOpen || undefined}>
+  return <><main className="project-page helperTypography" hidden={!ready && !albumReady} inert={preparing || deskOpen} aria-hidden={preparing || deskOpen || undefined} data-preparing-album={preparing || undefined} data-gold={goldOpen || undefined}>
     {ready && project?.id === 'hyper-eater' && <div className="he-breeze" aria-hidden="true">
       <svg viewBox="0 0 200 36"><path d="M3 24C48 26 81 6 121 10S169 21 197 15C165 25 146 14 120 13S51 30 3 24Z"/></svg>
       <svg viewBox="0 0 200 36"><path d="M4 19C58 26 98 5 159 13C105 10 61 29 4 19ZM135 18Q166 14 193 19Q163 17 135 18Z"/></svg>
     </div>}
-    {project ? <button className="project-back" onClick={()=>{
-      pending.current++
-      if (view) {
-        if (history.state?.kdsView) history.back()
-        else {
-          const url = new URL(location.href)
-          url.searchParams.delete('view')
-          history.replaceState(history.state,'',url)
-          display(project)
-        }
-      } else if (history.state?.projectId) history.back()
-      else {
-        const url = new URL(location.href)
-        url.searchParams.delete('project')
-        history.replaceState(null,'',url)
-        display(undefined)
-      }
-    }}>{view ? '← KDS projects' : '← All projects'}</button> :
+    {project ? <button className="project-back" onClick={back}>{view === 'storefront' ? '← KDS projects' : '← All projects'}</button> :
       <a data-scene-back="" className="project-back" href={`${import.meta.env.BASE_URL}helper`} onClick={e=>{
         if (e.ctrlKey || e.shiftKey || e.metaKey || e.altKey) return
         e.preventDefault()
         if (traverseToHelper()) return
         void projectScene(ghost.current!,paper.current!,e.currentTarget.href,false)
       }}>← Back</a>}
-    {project?.id === 'kds-online-shop' && !view && <BayLightning/>}
+    {project?.id === 'kds-online-shop' && view !== 'storefront' && <BayLightning active={!deskOpen}/>}
     <div className="project-desk">
-      <div ref={ghost} className="manga-ghost project-guide" data-wand-art="" data-lowered="true" aria-hidden="true"><GhostWithWand key={view === "desk" ? "overhead" : "ready"} electricArt atReady angle={albumWandAngle}/></div>
+      <div ref={ghost} className="manga-ghost project-guide" data-wand-art="" data-lowered="true" aria-hidden="true"><GhostWithWand electricArt atReady angle={albumWandAngle}/></div>
       {!goldOpen && <div ref={paper} className="project-paper">
-        {project?.id === 'kds-online-shop' ? <KdsSplit view={view} onSelect={selectBranch} deskPrepared={deskPrepared}/> : project ? <article className="project-story" key={project.id} style={{'--ink':project.ink} as CSSProperties}>
+        {project?.id === 'kds-online-shop' ? <KdsSplit view={deskOpen ? null : view} onSelect={selectBranch}/> : project ? <article className="project-story" key={project.id} style={{'--ink':project.ink} as CSSProperties}>
           <header><Stamp project={project}/><div><h1 tabIndex={-1}>{project.name}</h1></div></header>
         </article> : <>
           <header className="project-mast"><h1 className="project-heading">Projects</h1>
@@ -248,5 +258,17 @@ export function Projects({preparing = false}: {preparing?: boolean}) {
       </div>}
     </div>
   </main>
+    {project?.id === 'kds-online-shop' && (deskPrepared || deskOpen) && <main
+      className="project-page helperTypography oms-screen" hidden={!ready || !deskOpen} inert={!deskOpen}
+      aria-hidden={!deskOpen || undefined}>
+      <button className="project-back" onClick={back}>← KDS projects</button>
+      <div className="project-desk">
+        <div ref={deskGhost} className="manga-ghost project-guide" data-wand-art="" data-lowered="true" aria-hidden="true">
+          <GhostWithWand electricArt atReady angle={albumWandAngle}/>
+        </div>
+        <div className="project-paper"><KdsDesk active={deskOpen && ready}/></div>
+      </div>
+    </main>}
+  </>
 }
 

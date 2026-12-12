@@ -6,6 +6,8 @@ Home reveals the portrait and name as soon as their image and font are ready. Th
 
 Interactive elements use the portfolio's own touch feedback across all routes. Keyboard navigation retains visible focus.
 
+While KDS Desk is idle, it prepares the artwork for the return to the KDS menu. At the wand strike, a diagonal opening cuts through a single stationary copy of Desk and reveals the room beneath Ghost.
+
 Browser Back and the visible Back links share the album's paper return and the What I Do lens break. A Desk exhibit occupies its own history entry so Back closes the image before leaving Desk.
 
 All four page entries use a white code glyph on a dark tab icon. Phone transitions render their effect canvases at up to 1.25 pixels per CSS pixel, and the KDS album breaks into fewer dust cells on narrow touchscreens.
@@ -316,3 +318,7 @@ Checked the production build at 360 px with touch, 3x pixel density and 4x CPU t
 Profiled the production build in Chrome at 360 × 800, touch, 3x pixel density and 4x CPU throttling. Before preparing the Helper return, the worst Projects entry/return intervals were 150/183 ms cold, 84/50 ms after a reload, and 67/100 ms on repeat. First/repeat worst intervals for the other routes (entry/return in ms) were Home to Helper 117/17 and 34/17, What I Do 17/18 and 17/17, KDS menu 100/50 and 34/150, Desk 33/33 and 33/100, storefront 50/83 and 67/33, and Hyper Eater 33/17 and 50/33. Traces showed first paint of the paper strips and synchronous layout at KDS route changes.
 
 **2026-12-09 | Projects return to Helper.** At album idle, Helper now prepares its landing position and paused menu cast. Back reuses that scene when Ghost finishes drawing the album into the wand. The violet brush reuses its outline buffers throughout the spell. The last run with the same mobile emulation measured worst entry/return frames of 50/17 ms on first use, 17/50 ms after reload and 17/33 ms on repeat. The remaining spikes vary between runs. Verified the prepared scene stays out of navigation, the same scene takes over on return, and a history jump to Home reaches the prompt. Checked fast taps before idle preparation, native Back, reduced motion, storefront playback and layout at 320, 768 and 1366 px. Physical Android Chrome playback and owner review remain pending.
+
+**2026-12-12 | KDS Desk return on phones.** The owner reported a stutter going back to the KDS menu and requested the existing spell and character movement. Desk now prepares one copy of its layout and the return character during idle time. The cut opens through that copy on the same clock as the lightning. An immediate Back can build the same artwork on demand.
+
+Profiled the production build from input through landing at 360 × 800, touch, DPR 3 and 4x CPU throttling in Chrome. Before the change the worst return frames were 83 ms on first use, 117 ms on browser Back and 18 ms on a repeat button return. The final run measured 67, 34 and 33 ms respectively. In the other direction, the final entry runs measured 33, 33 and 67 ms. The first return still had gaps during setup in the first 180 ms. Verified the aperture, exhibit Back, menu focus and horizontal fit, including layout checks at 320, 768 and 1366 px. Also checked Back before preparation, resize during the cut and reduced motion. Physical Android Chrome playback and owner review are pending.

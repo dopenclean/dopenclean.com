@@ -1,4 +1,5 @@
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { prepareDeskReturn } from './desk-return'
 import { FiColumns, FiFileText, FiGrid, FiList, FiUsers } from 'react-icons/fi'
 import { deskGrip, drawKdsBody } from './kds-body'
 
@@ -147,6 +148,29 @@ export function KdsDesk({active}: {active: boolean}) {
     motion.updatePlaybackRate(-1.18)
     motion.play()
   }
+  useEffect(() => {
+    const desk = scene.current
+    if (!desk || !active || selected || matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    const main = desk.closest('main')!
+    let release: (() => void) | undefined
+    let idle: number | undefined, timer: number | undefined
+    function prepare() {
+      if (!main.inert && !release) release = prepareDeskReturn(desk!)
+    }
+    function schedule() {
+      if (window.requestIdleCallback) idle = window.requestIdleCallback(prepare)
+      else timer = window.setTimeout(prepare,120)
+    }
+    if (!main.inert) schedule()
+    main.addEventListener('kds-window-settled',schedule)
+    return () => {
+      main.removeEventListener('kds-window-settled',schedule)
+      if (idle !== undefined) window.cancelIdleCallback(idle)
+      clearTimeout(timer)
+      release?.()
+    }
+  },[active,selected,imageError])
+
   return <article ref={scene} className={active ? 'kds-desk-intro oms' : 'oms-standby'} inert={!active} aria-hidden={active ? undefined : true}>
     <header className="oms-header">
       <h1 tabIndex={-1}>KDS Desk</h1>

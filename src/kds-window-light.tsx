@@ -11,9 +11,10 @@ const dust = [
 
 // The overlay uses the freight bay's 1440 x 900 drawing coordinates. Each bank
 // contains only the surfaces visible to light from its own side window.
-export function BayLightning() {
+export function BayLightning({active}: {active: boolean}) {
   const art = useRef<SVGSVGElement>(null)
   useEffect(() => {
+    if (!active) return
     const banks = Array.from(art.current!.querySelectorAll<SVGGElement>('[data-window]'))
     const motion = matchMedia('(prefers-reduced-motion: reduce)')
     let timer: number
@@ -46,7 +47,7 @@ export function BayLightning() {
       motion.removeEventListener('change',refresh)
       document.removeEventListener('visibilitychange',refresh)
     }
-  },[])
+  },[active])
   return <svg ref={art} className="kds-window-light" aria-hidden="true" focusable="false" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice">
     <defs>
       <linearGradient id="kds-window-spill"><stop stopColor="#a1def7"/><stop offset=".68" stopColor="#a3cde3" stopOpacity=".72"/><stop offset="1" stopColor="#adcbe5" stopOpacity="0"/></linearGradient>

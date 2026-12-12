@@ -1,8 +1,15 @@
 @font-face { font-family:"KDS General Sans"; src:url("/projects/kds-desk/GeneralSans-400.woff2") format("woff2"); font-weight:400; font-display:swap; }
 @font-face { font-family:"KDS General Sans"; src:url("/projects/kds-desk/GeneralSans-500.woff2") format("woff2"); font-weight:500 700; font-display:swap; }
 .project-page:not([hidden]):has(.oms), .kds-departure-desk { background:#14171d; }
-.desk-cut-half,.desk-cut-face { position:absolute; inset:0; will-change:transform; }
-.desk-cut-face { background:#14171d; }
+.oms-screen { position:fixed; inset:0; z-index:3; overflow-y:auto; overscroll-behavior:contain; }
+.oms-screen[data-window-cast] .project-back { visibility:hidden; }
+.oms-screen[data-cut-complete] { visibility:hidden; }
+.oms-screen:not([hidden]) { will-change:clip-path; }
+.kds-window-film[data-standby] { opacity:.001; }
+.kds-window-film[data-desk-return] { will-change:opacity; }
+.kds-window-film[data-desk-return] .project-guide { will-change:transform; }
+.project-page[aria-hidden="true"]:has(.kds-split) .project-guide { visibility:hidden; }
+.project-page[aria-hidden="true"]:has(.kds-split) .kds-dust-mote { animation-play-state:paused; }
 .project-page:not([hidden]):has(.oms) { padding:4.75rem 1.25rem 2.5rem; }
 .project-desk:has(.oms) { width:min(100%,44rem); }
 .oms.kds-desk-intro { width:100%; margin:0; color:#eceff3; }
